@@ -9,3 +9,4 @@
 - Il timer segue il calcio d’inizio programmato. Suono, vibrazione e Wake Lock dipendono dal dispositivo e dalla pagina in primo piano.
 - Le stagioni iniziano il 1° settembre. I partecipanti registrano il risultato a fine durata. Il dettaglio dei gol è facoltativo. Il premio Muro considera solo le partite con tutti i minuti dei gol registrati. Per la percentuale in classifica servono tre presenze.
 - La distanza e gli scatti vengono stimati fra punti GPS consecutivi, ignorando pause oltre 30 secondi. I punti esterni al campo non entrano nella heatmap. Il riepilogo include al massimo 800 punti normalizzati e può essere sostituito o eliminato.
+- La copia offline contiene nome del gruppo e fino a venti partite future con nome del campo, orario e formato. Rimane nella sessione della scheda e viene rimossa al logout.

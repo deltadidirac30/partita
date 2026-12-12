@@ -1,0 +1,174 @@
+import { chromium, webkit } from 'playwright'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+// Due account temporanei già confermati. Il chiamante rimuove il gruppo a fine prova.
+// La funzione finish simula lo scorrere del tempo nel database di prova.
+export async function test([owner, friend], finish) {
+  const engine = process.env.WEBKIT ? webkit : chromium
+  const browser = await engine.launch()
+  const page = await browser.newPage({
+    viewport: { width: 375, height: 812 },
+    isMobile: true,
+    hasTouch: true,
+    colorScheme: process.env.WEBKIT ? 'dark' : 'light',
+    acceptDownloads: true,
+  })
+  fs.mkdirSync('tests/shots', { recursive: true })
+  const errors = []
+  page.setDefaultTimeout(9000)
+  page.on('pageerror', (err) => {
+    errors.push(err.message)
+    console.log('Errore pagina', new URL(page.url()).hash, err.stack)
+  })
+  page.on('response', (r) => {
+    if (r.status() >= 400 && r.url().includes('supabase.co'))
+      console.log('HTTP', r.status(), new URL(r.url()).pathname)
+  })
+  const find = (s) => page.locator(s)
+  const click = (s) => find(s).click()
+  const shot = async (label) => {
+    await page.screenshot({ path: 'tests/shots/' + label + '.png', fullPage: true })
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= 375),
+      label + ' supera il bordo',
+    )
+  }
+  const check = async (q) => {
+    const { data, error } = await q
+    if (error) throw Error(error.message)
+    return data
+  }
+  await page.route('https://tile.openstreetmap.org/**', (route) =>
+    route.fulfill({ contentType: 'image/png', body: fs.readFileSync('icons/icon-192.png') }),
+  )
+  try {
+    await page.goto(process.env.APP_URL || 'http://localhost:8000/')
+    await find('[name=email]').fill(owner.email)
+    await find('[name=password]').fill(owner.password)
+    await click('form button')
+    await find('#new input').fill('Amici <del campo>')
+    await click('#new button')
+    await click('[href="#nuova"]')
+    const group = await check(owner.db.from('groups').select('*').single())
+    await check(friend.db.rpc('join_group', { p_code: group.invite_code }))
+    await find('[name=name]').fill('Campo & amici')
+    await find('#map').click({ position: { x: 120, y: 105 } })
+    await find('[name=price]').fill('8')
+    await shot('creazione')
+    await click('#match .primary')
+    await click('#yes')
+    await page.getByText('Ci sono ✓', { exact: true }).waitFor()
+    const id = page.url().split('/').at(-1)
+    await page.waitForTimeout(1400)
+    await check(friend.db.rpc('join_match', { p_match: id }))
+    await page.getByText('2/10 posti', { exact: true }).waitFor()
+    await shot('partita')
+    await find('#paid').check()
+    await page.waitForFunction(() => document.querySelector('#panel')?.textContent.includes('Pagato'))
+    await page.waitForTimeout(600)
+    await click('nav [href="#partite"]')
+    await find('.fixture').first().waitFor()
+    if (engine === chromium) {
+      await page.waitForFunction(() => navigator.serviceWorker.controller)
+      await page.context().setOffline(true)
+      await page.reload()
+      await page.getByText('Sei offline', { exact: true }).waitFor()
+      await page.getByText('Campo & amici', { exact: true }).waitFor()
+      await page.context().setOffline(false)
+    }
+    await find('.fixture').first().click()
+    await click('[href^="#modifica"]')
+    await find('[name=start]').fill(new Date(Date.now() + 48 * 3600000).toISOString().slice(0, 16))
+    await click('#match .primary')
+    await click('#accept')
+    await check(friend.db.rpc('reconfirm_match', { p_match: id }))
+    await page.getByText('Ci sono ✓', { exact: true }).waitFor()
+    await page.waitForTimeout(700)
+    await click('[href$="/squadre"]')
+    await click('#auto')
+    await shot('squadre')
+    await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: () => false }))
+    const [download] = await Promise.all([page.waitForEvent('download'), click('#share')])
+    assert.equal(download.suggestedFilename(), 'formazione.png')
+    await click('#lineup')
+    await page.getByText('Squadre salvate', { exact: true }).waitFor()
+    await page.waitForTimeout(650)
+    await click('[href$="/porta"]')
+    await click('#rotation button')
+    await click('#live')
+    await find('#clock .big').waitFor()
+    await shot('porta')
+    await click('[href="#profilo"]')
+    await find('#preferences input').first().waitFor()
+    await shot('profilo')
+    await find('#preferences input').first().uncheck()
+    await page.getByText('Preferenze aggiornate', { exact: true }).waitFor()
+    await click('[href="#avvisi"]')
+    await find('article a').first().waitFor()
+    await shot('avvisi')
+    if (finish) {
+      const start = await finish(id)
+      await page.goto(new URL('#partita/' + id + '/risultato', page.url()).href)
+      await find('[name=score_a]').fill('1')
+      await click('#add')
+      await find('[name=minute]').fill('3')
+      const scorer = await find('[name=scorer_id] option')
+        .filter({ hasText: 'A ·' })
+        .first()
+        .getAttribute('value')
+      await find('[name=scorer_id]').selectOption(scorer)
+      await click('#score .primary')
+      await page.getByText('Risultato salvato', { exact: true }).waitFor()
+      await page.waitForTimeout(650)
+      await click('[href$="/corsa"]')
+      const match = await check(
+        owner.db.from('matches').select('field_lat,field_lng').eq('id', id).single(),
+      )
+      const xml =
+        '<gpx><trk><trkseg>' +
+        [0, 1, 2, 3, 4]
+          .map(
+            (i) =>
+              `<trkpt lat="${match.field_lat + i * 0.000055}" lon="${match.field_lng}"><time>${new Date(Date.parse(start) + 1000 * i).toISOString()}</time></trkpt>`,
+          )
+          .join('') +
+        '</trkseg></trk></gpx>'
+      await find('#file').setInputFiles({
+        name: 'prova.gpx',
+        mimeType: 'application/gpx+xml',
+        buffer: Buffer.from(xml),
+      })
+      await find('#sample').waitFor()
+      await shot('corsa')
+      const [request] = await Promise.all([
+        page.waitForRequest((r) => r.url().endsWith('/rpc/save_activity') && r.method() === 'POST'),
+        click('#alignment button'),
+      ])
+      const { p_summary } = request.postDataJSON()
+      assert.deepEqual(Object.keys(p_summary).sort(), [
+        'avg_hr',
+        'distance_m',
+        'duration_s',
+        'heat_points',
+        'max_speed_kmh',
+        'source',
+        'sprints',
+      ])
+      assert.ok(
+        p_summary.heat_points.length && p_summary.heat_points.flat().every((v) => v >= 0 && v <= 1),
+      )
+      await find('#delete').waitFor()
+      await click('[href="#statistiche"]')
+      await find('#ranking details').first().waitFor()
+      await shot('statistiche')
+    }
+    assert.deepEqual(errors, [])
+    console.log('Percorso completo verificato su', engine.name())
+  } catch (e) {
+    console.log('Vista', new URL(page.url()).hash, 'Avviso', await find('#toast').textContent())
+    await page.screenshot({ path: 'tests/shots/errore.png' })
+    throw e
+  } finally {
+    await browser.close()
+  }
+}
