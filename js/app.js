@@ -18,7 +18,7 @@ import {
   toast,
   applyLook,
 } from './core.js'
-import { login, profile, groups } from './views/account.js'
+import { login, profile, groups, playerSheet } from './views/account.js'
 const params = new URLSearchParams(location.search)
 if (params.get('invito')) {
   localStorage.invite = params.get('invito')
@@ -34,6 +34,7 @@ const views = {
   profilo: profile,
   gruppo: groups,
   prossima: nextMatch,
+  giocatore: playerSheet,
 }
 // Scorciatoia della barra in basso: apre la partita più vicina del gruppo.
 async function nextMatch() {
@@ -123,7 +124,9 @@ async function render() {
       ? 'prossima'
       : ['modifica', 'partita', 'nuova'].includes(page)
         ? 'partite'
-        : page
+        : page === 'giocatore'
+          ? 'gruppo'
+          : page
   for (const a of document.querySelectorAll('nav a')) {
     if (a.hash === '#' + active) a.setAttribute('aria-current', 'page')
     else a.removeAttribute('aria-current')

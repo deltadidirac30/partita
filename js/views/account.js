@@ -362,9 +362,9 @@ export function groups() {
     : ''
   const memberRow = (
     m,
-  ) => `<div class="person row wrap member">${avatar(m.profiles)}<div class="grow">${esc(m.profiles.nickname)}
+  ) => `<div class="person row wrap member"><a class="member-link" href="#giocatore/${m.user_id}">${avatar(m.profiles)}<div class="grow">${esc(m.profiles.nickname)}
  <small>${[g.created_by === m.user_id ? 'Titolare' : m.role === 'admin' ? 'Admin' : '', roles[m.profiles.preferred_role], m.profiles.shirt_number != null ? 'n. ' + m.profiles.shirt_number : ''].filter(Boolean).join(' · ') || 'Membro'}</small>
- <small data-line="${m.user_id}"></small></div>
+ <small data-line="${m.user_id}"></small></div>${icon('next', 18)}</a>
  ${
    s.admin && m.user_id !== s.user.id && (owner || m.role !== 'admin')
      ? `<details class="management"><summary>Gestisci</summary>
@@ -511,4 +511,85 @@ export function groups() {
         : rpc('join_group', { p_code: data.code }))
       await go('partite')
     })
+}
+
+// Scheda di un compagno: identità, voti, stagione, carriera e premi.
+export async function playerSheet(id) {
+  const m = s.members.find((x) => x.user_id === id)
+  if (!m) return go('gruppo')
+  const p = m.profiles
+  const now = new Date()
+  const season = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1
+  const stats = (year) =>
+    cached('stats:' + s.group.id + ':' + (year ?? 'all'), () =>
+      rpc('statistics', { p_group: s.group.id, p_season: year }),
+    ).catch(() => null)
+  const [skill, peers, current, all, given] = await Promise.all([
+    result(db.from('skills').select('*').eq('user_id', id).maybeSingle()),
+    peerScores().catch(() => ({})),
+    stats(season),
+    stats(null),
+    id === s.user.id
+      ? null
+      : result(db.from('peer_ratings').select('rating').eq('rated_id', id).maybeSingle()),
+  ])
+  const values = { ...skill }
+  const peer = peers[id]
+  const row = (st) => st?.players?.find((x) => x.user_id === id && !x.external)
+  const now_ = row(current),
+    ever = row(all)
+  const prizes = (all?.badges || []).filter((b) => b.nickname === p.nickname)
+  const number = (v, label) => `<div><strong>${v ?? 0}</strong><small>${label}</small></div>`
+  const block = (r) =>
+    r
+      ? `<div class="numbers">${number(r.played, 'presenze')}${number(r.wins, 'vittorie')}${number(r.draws, 'pareggi')}${number(r.losses, 'sconfitte')}
+ ${number(r.goals, 'gol')}${number(r.assists, 'assist')}${number(r.keeper, 'in porta')}${number(r.km ? vote(r.km) : 0, 'km')}</div>`
+      : '<small>Nessuna partita giocata.</small>'
+  const facts = [
+    m.role === 'admin' || s.group.created_by === id
+      ? s.group.created_by === id
+        ? 'Titolare'
+        : 'Admin'
+      : '',
+    roles[p.preferred_role],
+    p.shirt_number != null ? 'Maglia ' + p.shirt_number : '',
+    p.foot ? 'Piede ' + p.foot : '',
+  ].filter(Boolean)
+  $('main').innerHTML =
+    `<div class="split title-row"><a class="btn square" aria-label="Indietro" href="#gruppo">${icon('chevron-left', 18)}</a></div>
+ <section class="card player-card"><div class="row">${avatar(p).replace('class="avatar', 'class="avatar large')}
+ <div class="grow"><h2>${esc(p.nickname)}</h2>${p.motto ? `<p class="motto">“${esc(p.motto)}”</p>` : ''}</div>
+ <div class="overall"><strong>${vote(average(values))}</strong><small>autovoto</small>
+ ${peer ? `<strong class="peer">${vote(peer.avg)}</strong><small>compagni · ${peer.n}</small>` : ''}</div></div>
+ ${facts.length ? `<div class="chips">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}</section>
+ <section class="card"><h2>Caratteristiche</h2>
+ ${
+   skill
+     ? `${radar(values)}<div class="skill-list">${Object.entries(skillNames)
+         .map(
+           ([k, label]) =>
+             `<div class="skill-row"><span>${label}</span><span class="dots" aria-label="${values[k]} su 5">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= values[k] ? 'on' : ''}"></i>`).join('')}</span><span class="mono">${values[k]}</span></div>`,
+         )
+         .join(
+           '',
+         )}</div><small>Autovalutazione${peer ? `; i compagni gli danno in media ${vote(peer.avg)}` : ''}.</small>`
+     : '<small>Non si è ancora dato i voti.</small>'
+ }</section>
+ ${
+   given !== null
+     ? `<section class="card"><div class="split"><div><strong>Il tuo voto</strong><small>Anonimo: conta nella media dei compagni</small></div>
+ <label class="rate"><select id="my-vote" aria-label="Il tuo voto a ${esc(p.nickname)}">${options({ '': '–', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' }, given?.rating ?? '')}</select></label></div></section>`
+     : ''
+ }
+ <section class="card season"><div class="split"><h2>Questa stagione</h2><span class="mono muted">${season}/${String(season + 1).slice(2)}</span></div>${block(now_)}</section>
+ <section class="card season"><h2>In carriera</h2>${block(ever)}
+ ${prizes.length ? `<div class="chips">${prizes.map((b) => `<span class="prize">${icon('trophy', 15)}${esc(b.label)}</span>`).join('')}</div>` : ''}</section>`
+  on(
+    '#my-vote',
+    async (el) => {
+      await rpc('rate_teammate', { p_user: id, p_rating: el.value ? Number(el.value) : null })
+      toast('Voto salvato')
+    },
+    'change',
+  )
 }
