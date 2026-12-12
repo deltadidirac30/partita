@@ -16,6 +16,9 @@ formazioni, turni in porta, risultati e statistiche. Si installa sul telefono co
 
 ## Configurazione
 
+Progetto Supabase: **Partita**, ref `zfgckamulyptirxlriqf`, regione eu-west-1, URL `https://zfgckamulyptirxlriqf.supabase.co` (separato da Traccia Libri).
+
+
 1. Copia `.env.example` in `.env.local` e riempi URL e publishable key del progetto Supabase
    (`.env.local` non va mai su git).
 2. Gli stessi due valori vanno in `js/config.js`: sono pubblici per natura, i dati li protegge RLS.
