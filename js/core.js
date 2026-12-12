@@ -15,7 +15,33 @@ export async function result(query) {
   if (error) throw error
   return data
 }
-export const rpc = (name, args) => result(db.rpc(name, args))
+// Solo in memoria, per la sessione corrente. Anche le richieste in corso sono condivise.
+const reads = new Map()
+export function invalidate(prefix = '') {
+  for (const key of reads.keys()) if (key.startsWith(prefix)) reads.delete(key)
+}
+export function cached(key, load, ttl = 30000) {
+  const now = Date.now()
+  for (const [k, v] of reads) if (v.until <= now) reads.delete(k)
+  if (reads.has(key)) return reads.get(key).value
+  const value = load().catch((error) => {
+    if (reads.get(key)?.value === value) reads.delete(key)
+    throw error
+  })
+  reads.set(key, { value, until: now + ttl })
+  return value
+}
+export async function rpc(name, args) {
+  const data = await result(db.rpc(name, args))
+  if (['create_group', 'join_group', 'manage_group', 'link_guest'].includes(name)) invalidate()
+  else if (
+    !['ratings', 'statistics', 'withdrawal_log', 'reserve_search', 'save_push_subscription'].includes(
+      name,
+    )
+  )
+    invalidate('game:')
+  return data
+}
 export const formData = (f) => Object.fromEntries(new FormData(f))
 let timer
 export function toast(message) {

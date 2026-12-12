@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { benchmark } from './benchmark.mjs'
 import { test } from './e2e.mjs'
 const ref = 'zfgckamulyptirxlriqf'
 const url = 'https://' + ref + '.supabase.co'
@@ -71,7 +72,7 @@ async function contention() {
       p_group: group,
       p_start: new Date(Date.now() + 4 * 3600000).toISOString(),
       p_field: field.id,
-      p_details: { format: 5, duration: 60, a: '#ffffff', b: '#121212' },
+      p_details: { format: 5, duration: 60 },
     }),
   )
   const join = (a) => data(a.db.rpc('join_match', { p_match: id }))
@@ -81,12 +82,21 @@ async function contention() {
   const players = await data(db.from('match_players').select('*').eq('match_id', id))
   assert.equal(players.filter((p) => p.status === 'confirmed').length, 10)
   assert.equal(players.filter((p) => p.status === 'waitlist').length, 0)
-  console.log('Concorrenza reale e promozione verificate')
+  await data(accounts[1].db.rpc('leave_match', { p_match: id }))
+  const guest = data(
+    db.rpc('add_guest_to_match', { p_match: id, p_guest: null, p_name: 'Esterno', p_note: null }),
+  )
+  assert.deepEqual((await Promise.all([guest, join(accounts[0])])).sort(), ['confirmed', 'waitlist'])
+  const final = await data(db.from('match_players').select('*').eq('match_id', id))
+  assert.equal(final.filter((p) => p.status === 'confirmed').length, 10)
+  assert.equal(final.filter((p) => p.status === 'waitlist').length, 1)
+  console.log('Concorrenza reale fra iscritti ed esterni e promozione verificate')
 }
 try {
   const race = process.argv.includes('--concorrenza')
   await createUsers(race ? 11 : 2)
   if (race) await contention()
+  else if (process.argv.includes('--tempi')) await benchmark(accounts)
   else await test(accounts, finish)
 } finally {
   if (ids.length) {

@@ -104,6 +104,7 @@ async function subscribe() {
   })
 }
 export async function preferences() {
+  const host = $('#preferences')
   const pref = await result(db.from('preferences').select('*').eq('user_id', s.user.id).maybeSingle())
   const sub = await current()
   const active =
@@ -111,7 +112,7 @@ export async function preferences() {
     (await result(db.from('push_subscriptions').select('id').eq('endpoint', sub.endpoint).maybeSingle()))
   const denied = window.Notification?.permission === 'denied'
   const supported = 'PushManager' in window && 'Notification' in window && (!ios || installed)
-  if (!$('#preferences')) return
+  if (!host || !host.isConnected) return
   $('#preferences').innerHTML = `<section class="card"><h2>App e notifiche</h2>
  ${installed ? '' : `<button id="install">Installa l’app</button>${ios ? '<p>In Safari tocca Condividi → Aggiungi alla schermata Home.</p>' : ''}`}
  <small>Su iPhone le push funzionano dalla Home con iOS 16.4 o successivo.</small>

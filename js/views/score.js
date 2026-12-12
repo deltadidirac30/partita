@@ -1,9 +1,9 @@
-import { teams, icon, segments } from '../core.js'
-import { db, state as s, $, esc, field, options, submit, on, result, rpc, toast } from '../core.js'
+import { teams, icon, cached } from '../core.js'
+import { state as s, $, esc, field, options, submit, on, rpc, toast } from '../core.js'
 export async function score({ m, manager, confirmed }) {
   const can =
     manager && m.status !== 'cancelled' && Date.now() >= Date.parse(m.starts_at) + m.duration_min * 60000
-  const events = await result(db.from('match_events').select('*').eq('match_id', m.id).order('minute'))
+  const events = m.match_events
   const names = Object.fromEntries(
     confirmed
       .filter((p) => p.team)
@@ -56,7 +56,14 @@ export async function score({ m, manager, confirmed }) {
   })
 }
 export async function statistics(season = null) {
-  const data = await rpc('statistics', { p_group: s.group.id, p_season: season })
+  const owner = $('main')
+  const group = s.group.id
+  const data = await cached(
+    'game:stats:' + group + ':' + season,
+    () => rpc('statistics', { p_group: group, p_season: season }),
+    15000,
+  )
+  if (owner !== $('main') || s.group?.id !== group || location.hash !== '#statistiche') return
   const people = data.players || []
   const seasons = {
     '': 'Tutte le stagioni',

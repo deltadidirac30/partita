@@ -1,4 +1,4 @@
-import { db, state as s, $, esc, options, on, result, rpc, toast } from '../core.js'
+import { cached, state as s, $, esc, options, on, rpc, toast } from '../core.js'
 import { teams, initials, segments, icon } from '../core.js'
 const presets = {
   5: ['1-2-1', '2-1-1', '2-2'],
@@ -150,7 +150,7 @@ async function share(svg, h) {
 }
 export async function lineup({ m, confirmed, manager }) {
   const can = manager && m.status === 'scheduled'
-  const list = await result(db.from('match_lineups').select('*').eq('match_id', m.id))
+  const list = m.match_lineups
   const formations = Object.fromEntries(
     sides.map((t) => [t, list.find((x) => x.team === t)?.formation || presets[m.format][0]]),
   )
@@ -167,9 +167,10 @@ export async function lineup({ m, confirmed, manager }) {
     $('#panel').textContent = 'Squadre ancora da preparare.'
     return
   }
-  const ratings = can ? await rpc('ratings', { p_group: m.group_id }) : {}
+  const ratings = () =>
+    cached('game:ratings:' + m.group_id, () => rpc('ratings', { p_group: m.group_id }))
   if (can && players.some((p) => !p.team)) {
-    balance(players, ratings)
+    balance(players, await ratings())
     reset()
   }
   function draw(landed) {
@@ -218,8 +219,10 @@ export async function lineup({ m, confirmed, manager }) {
       'change',
     )
 
-    on('#auto', () => {
-      balance(players, ratings)
+    on('#auto', async (b) => {
+      const scores = await ratings()
+      if (!b.isConnected) return
+      balance(players, scores)
       reset()
       draw()
     })

@@ -86,7 +86,20 @@ export async function test([owner, friend], finish) {
     await tap('#accept')
     await check(friend.db.rpc('reconfirm_match', { p_match: id }))
     await page.locator('#book').waitFor()
-    await page.waitForTimeout(700)
+    await page.waitForFunction(
+      () =>
+        !document.querySelector('#accept') &&
+        document.querySelector('.counts')?.textContent.includes('0 da riconfermare'),
+    )
+    await tap('#guest')
+    await find('#add-guest [name=name]').fill('Gianni')
+    await tap('#add-guest .primary')
+    await page.getByText('Esterno · invitato da Prova 0').waitFor()
+    await tap('summary:has(.external)')
+    await tap('details[open] [data-action=paid]')
+    await page.getByText('Hanno pagato · 2').waitFor()
+    await tap('#book')
+    await find('#book[checked]').waitFor()
     await tap('.tabs [href$="/squadre"]')
     await tap('#auto')
     await shot('squadre')
@@ -163,6 +176,20 @@ export async function test([owner, friend], finish) {
       await tap('[href="#statistiche"]')
       await find('#ranking details').first().waitFor()
       await shot('statistiche')
+      await page.getByText('Esterni', { exact: true }).waitFor()
+      await tap('nav [href="#gruppo"]')
+      page.on('dialog', (d) => d.accept())
+      const book = () =>
+        friend.db.rpc('organize', { p_match: id, p_action: 'book', p_player: null, p_value: true })
+      assert.equal((await book()).error?.code, 'P0001')
+      await tap('.management summary')
+      await tap('[data-op=promote]')
+      await find('[data-op=demote]').waitFor({ state: 'attached' })
+      await check(book())
+      await tap('.management summary')
+      await tap('[data-op=demote]')
+      await find('[data-op=promote]').waitFor({ state: 'attached' })
+      assert.equal((await book()).error?.code, 'P0001')
     }
     assert.deepEqual(errors, [])
     console.log('Percorso completo verificato su', engine.name())

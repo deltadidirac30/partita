@@ -2,6 +2,7 @@ import { linkPanel } from './guests.js'
 import { preferences } from '../pwa.js'
 import {
   db,
+  invalidate,
   task,
   state as s,
   $,
@@ -93,6 +94,7 @@ export async function profile() {
   submit('#profile', async (data) => {
     data.shirt_number = data.shirt_number || null
     await result(db.from('profiles').update(data).eq('id', p.id))
+    invalidate()
     toast('Profilo aggiornato')
     await s.render()
   })
@@ -105,7 +107,7 @@ export async function profile() {
     await s.unsubscribe?.()
     await result(db.auth.signOut({ scope: 'local' }))
   })
-  await preferences()
+  task(preferences)
 }
 export function groups() {
   const g = s.group

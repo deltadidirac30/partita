@@ -1,13 +1,11 @@
-import { db, state as s, $, esc, submit, on, result, rpc, toast, icon, segments } from '../core.js'
+import { state as s, $, esc, submit, on, rpc, toast, icon, segments } from '../core.js'
 import { shuffle } from './lineup.js'
 
 const sides = ['A', 'B']
 const pad = (n) => String(n).padStart(2, '0')
 let drawn
 export async function keeper({ m, confirmed, manager }) {
-  const turns = await result(
-    db.from('goalkeeper_turns').select('*').eq('match_id', m.id).order('turn_index'),
-  )
+  const turns = m.goalkeeper_turns
   const start = Date.parse(m.starts_at)
   const time = (min) =>
     new Date(start + min * 60000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })

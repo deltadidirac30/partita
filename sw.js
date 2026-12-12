@@ -1,4 +1,4 @@
-const VERSION = 'partita-v0.9.0'
+const VERSION = 'partita-v2.0.0'
 const shell = [
   'js/views/guests.js',
   'js/views/overview.js',
@@ -48,7 +48,15 @@ const shell = [
   'js/app.js',
 ]
 self.addEventListener('install', (e) =>
-  e.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(shell))),
+  e.waitUntil(
+    caches
+      .open(VERSION)
+      .then((cache) =>
+        cache.addAll(
+          shell.map((path) => new Request(new URL(path, self.registration.scope), { cache: 'reload' })),
+        ),
+      ),
+  ),
 )
 self.addEventListener('activate', (e) =>
   e.waitUntil(
@@ -65,14 +73,13 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     (async () => {
       const cache = await caches.open(VERSION)
+      const local = await cache.match(req, { ignoreSearch: true })
+      if (local) return local
       try {
         const response = await fetch(req)
         if (response.status < 500) return response
       } catch {}
-      return (
-        (await cache.match(req, { ignoreSearch: true })) ||
-        (req.mode === 'navigate' ? await cache.match('offline.html') : Response.error())
-      )
+      return req.mode === 'navigate' ? await cache.match('offline.html') : Response.error()
     })(),
   )
 })

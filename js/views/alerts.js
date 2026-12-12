@@ -1,4 +1,4 @@
-import { db, state as s, $, esc, on, result, rpc, task } from '../core.js'
+import { db, cached, state as s, $, esc, on, result, rpc, task } from '../core.js'
 import { answer } from './matches.js'
 let channel, uid
 export async function watch() {
@@ -16,11 +16,12 @@ export async function watch() {
         .subscribe()
   }
   if (!uid) return
+  const user = uid
   const { count } = await db
     .from('notifications')
     .select('id', { head: true, count: 'exact' })
     .is('read_at', null)
-  if ($('#count')) {
+  if (s.user?.id === user && $('#count')) {
     $('#count').textContent = count || ''
     $('#count').parentElement.setAttribute(
       'aria-label',
@@ -43,15 +44,17 @@ export async function alerts() {
       )
       .join('') || '<p>Nessun avviso.</p>'
   }`
-  if (list.length)
-    await result(
-      db
-        .from('notifications')
-        .update({ read_at: new Date().toISOString() })
-        .is('read_at', null)
-        .lte('created_at', list[0].created_at),
-    )
-  await watch()
+  task(async () => {
+    if (list.length)
+      await result(
+        db
+          .from('notifications')
+          .update({ read_at: new Date().toISOString() })
+          .is('read_at', null)
+          .lte('created_at', list[0].created_at),
+      )
+    await watch()
+  })
 }
 export async function controls(m, me, manager, open) {
   if (open && me?.status === 'needs_reconfirm') {
@@ -62,10 +65,22 @@ export async function controls(m, me, manager, open) {
     on('#reject', () => answer(m, 'leave_match'))
   }
   if (!manager) return
-  const log = await rpc('withdrawal_log', { p_match: m.id })
-  $('#controls').innerHTML =
-    `${open ? `<a class="btn" href="#modifica/${m.id}">Modifica orario o campo</a><button class="danger" id="cancel">Annulla partita</button>` : ''}
- ${log.length ? '<h2>Ritiri</h2>' + log.map((w) => `<p>${esc(w.nickname || 'Ex membro')} · ${new Date(w.withdrawn_at).toLocaleString('it-IT')}</p>`).join('') : ''}`
+  const host = $('#controls')
+  host.innerHTML = `${open ? `<a class="btn" href="#modifica/${m.id}">Modifica orario o campo</a><button class="danger" id="cancel">Annulla partita</button>` : ''}`
+  task(async () => {
+    const log = await cached('game:withdrawals:' + m.id, () => rpc('withdrawal_log', { p_match: m.id }))
+    if (host.isConnected && log.length)
+      host.insertAdjacentHTML(
+        'beforeend',
+        '<h2>Ritiri</h2>' +
+          log
+            .map(
+              (w) =>
+                `<p>${esc(w.nickname || 'Ex membro')} · ${new Date(w.withdrawn_at).toLocaleString('it-IT')}</p>`,
+            )
+            .join(''),
+      )
+  })
   on('#cancel', async () => {
     if (confirm('Annullare la partita e avvisare gli iscritti?')) {
       await rpc('change_match', { p_match: m.id, p_start: null, p_field: null })

@@ -8,6 +8,9 @@ import { lineup } from './lineup.js'
 import { controls } from './alerts.js'
 import {
   db,
+  cached,
+  invalidate,
+  task,
   state as s,
   $,
   esc,
@@ -45,17 +48,22 @@ export const sections = {
   iscritti: players,
 }
 export async function home() {
-  const list = await result(
-    db
-      .from('matches')
-      .select('*,match_players(status,paid)')
-      .eq('group_id', s.group.id)
-      .order('starts_at'),
+  const list = await cached(
+    'game:home:' + s.group.id,
+    () =>
+      result(
+        db
+          .from('matches')
+          .select('*,match_players(status,paid)')
+          .eq('group_id', s.group.id)
+          .order('starts_at'),
+      ),
+    8000,
   )
   const next = list.filter(open),
     past = list.filter((m) => !open(m)).reverse()
   remember(next)
-  const item = (m, i) => {
+  const item = (m) => {
     const players = m.match_players.filter(occupied)
     const booked = m.field_booked ? 'campo prenotato' : 'campo da prenotare'
     return `<a class="card fixture" href="#partita/${m.id}">
@@ -78,6 +86,8 @@ export function mapAt(el, lat, lng, zoom = 16) {
 }
 export async function editor(id) {
   const m = id ? await result(db.from('matches').select('*').eq('id', id).single()) : null
+  if (m && (m.group_id !== s.group.id || !(s.admin || m.created_by === s.user.id) || !open(m)))
+    return go('partita/' + id)
   const fields = await result(db.from('fields').select('*').eq('group_id', s.group.id).order('name'))
   const start = new Date(m?.starts_at || Date.now() + 86400000)
   const local = new Date(+start - start.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
@@ -160,23 +170,95 @@ export async function editor(id) {
     go('partita/' + id)
   })
 }
-export async function detail(id, section = 'riepilogo') {
-  const m = await result(
-    db.from('matches').select('*,goalkeeper_turns(turn_index)').eq('id', id).single(),
+function loadMatch(id) {
+  return cached('game:match:' + id, () =>
+    result(
+      db
+        .from('matches')
+        .select(
+          '*,match_players(*,profiles!match_players_user_id_fkey(*),guests(name)),match_lineups(*),goalkeeper_turns(*),match_events(*)',
+        )
+        .eq('id', id)
+        .order('waitlist_since', { referencedTable: 'match_players' })
+        .order('id', { referencedTable: 'match_players' })
+        .order('turn_index', { referencedTable: 'goalkeeper_turns' })
+        .order('minute', { referencedTable: 'match_events' })
+        .single(),
+    ),
   )
+}
+// La stessa iscrizione Realtime segue tutte le schede della partita.
+function follow(id) {
+  if (s.following === id) return
+  s.following = id
+  let timer
+  const refresh = () => {
+    clearTimeout(timer)
+    timer = setTimeout(
+      () =>
+        task(async () => {
+          if (s.following !== id) return
+          invalidate('game:')
+          const tab = location.hash.split('/')[2] || 'riepilogo'
+          // Non interrompere le modifiche a formazione, risultato o traccia GPS.
+          if (!['riepilogo', 'iscritti', 'porta'].includes(tab)) return
+          const m = await loadMatch(id)
+          if (s.following !== id || tab !== (location.hash.split('/')[2] || 'riepilogo')) return
+          if (snapshot(m, tab) !== s.snapshot) await s.render()
+        }),
+      200,
+    )
+  }
+  const channel = db
+    .channel('match-' + id)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'match_players', filter: 'match_id=eq.' + id },
+      refresh,
+    )
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'matches', filter: 'id=eq.' + id },
+      refresh,
+    )
+    .subscribe()
+  s.unwatch = () => {
+    s.following = null
+    s.unwatch = null
+    s.snapshot = null
+    clearTimeout(timer)
+    db.removeChannel(channel)
+    invalidate('game:match:')
+  }
+}
+function snapshot(m, tab) {
+  // Lascia attivo il timer dei portieri se è cambiata solo una quota.
+  return JSON.stringify(
+    tab === 'porta'
+      ? [
+          m.starts_at,
+          m.status,
+          m.gk_rotation_min,
+          m.goalkeeper_turns,
+          m.match_players.map((p) => [p.id, p.team, p.status]),
+        ]
+      : m,
+  )
+}
+export async function detail(id, section = 'riepilogo') {
+  const hash = location.hash
+  const m = await loadMatch(id)
+  if (location.hash !== hash || !s.user) return
   if (m.group_id !== s.group.id) {
     localStorage.active = m.group_id
+    invalidate()
     return s.render()
   }
-  const list = await result(
-    db
-      .from('match_players')
-      .select('*,profiles!match_players_user_id_fkey(*),guests(name)')
-      .eq('match_id', id)
-      .order('waitlist_since')
-      .order('id'),
+  follow(id)
+  s.snapshot = snapshot(m, section)
+  const list = m.match_players.map((p) =>
+    p.guest_id ? { ...p, profiles: { nickname: p.guests?.name || 'Esterno' } } : p,
   )
-  for (const p of list) if (p.guest_id) p.profiles = { nickname: p.guests?.name || 'Esterno' }
   const confirmed = list.filter(occupied),
     waiting = list.filter((p) => p.status === 'waitlist'),
     me = list.find((p) => p.user_id === s.user.id)
@@ -220,31 +302,11 @@ export async function detail(id, section = 'riepilogo') {
     manager,
   })
   if (!Object.hasOwn(sections, section) || ['iscritti', 'riepilogo'].includes(section)) {
-    let timer
-    const refresh = () => {
-      clearTimeout(timer)
-      timer = setTimeout(s.render, 250)
-    }
-    const channel = db
-      .channel('match-' + id)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'match_players', filter: 'match_id=eq.' + id },
-        refresh,
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'matches', filter: 'id=eq.' + id },
-        refresh,
-      )
-      .subscribe()
     const delay = Date.parse(m.starts_at) - Date.now()
-    const closing = delay > 0 && delay < 2147483000 ? setTimeout(refresh, delay) : null
+    const closing = delay > 0 && delay < 2147483000 ? setTimeout(s.render, delay) : null
     const dispose = s.cleanup
     s.cleanup = () => {
-      clearTimeout(timer)
       clearTimeout(closing)
-      db.removeChannel(channel)
       dispose?.()
     }
   }

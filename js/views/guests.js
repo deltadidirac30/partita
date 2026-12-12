@@ -10,8 +10,9 @@ export const guestList = () =>
 export const guestOptions = (list) =>
   Object.fromEntries(list.map((g) => [g.id, g.name + (g.note ? ' · ' + g.note : '')]))
 export function guestActions(m, roster) {
-  on('#guest', async () => {
+  on('#guest', async (button) => {
     const list = (await guestList()).filter((g) => !roster.some((p) => p.guest_id === g.id))
+    if (!button.isConnected) return
     const dialog = document.createElement('dialog')
     dialog.innerHTML = `<form id="add-guest"><h2>Aggiungi esterno</h2>
  ${list.length ? `<label>Giocatore<select name="guest">${options({ '': 'Nuovo esterno', ...guestOptions(list) })}</select></label>` : ''}
@@ -67,8 +68,9 @@ export function guestActions(m, roster) {
   })
 }
 export async function linkPanel() {
+  const host = $('#links')
   const list = await guestList()
-  if (!list.length || !$('#links')) return
+  if (!list.length || !host?.isConnected) return
   $('#links').innerHTML = `<details class="card"><summary>Collega un esterno</summary>
  <form id="link-guest">
  <label>Esterno<select name="guest">${options(guestOptions(list))}</select></label>

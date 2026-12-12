@@ -67,7 +67,21 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
     await s.render()
   }
   on('[data-action]', (b) => manage(b.dataset.action, b.dataset.player, b.dataset.value === 'true'))
-  on('#book', (el) => manage('book', null, el.checked), 'change')
+  on(
+    '#book',
+    async (el) => {
+      el.disabled = true
+      try {
+        await manage('book', null, el.checked)
+      } catch (e) {
+        el.checked = m.field_booked
+        throw e
+      } finally {
+        el.disabled = false
+      }
+    },
+    'change',
+  )
   on('#remind', () => {
     if (confirm('Inviare un sollecito solo agli iscritti con quota da pagare?')) return manage('remind')
   })
