@@ -51,14 +51,24 @@ if ('serviceWorker' in navigator) {
   sw.addEventListener('controllerchange', () => {
     if (updating) location.reload()
   })
+  const started = Date.now()
   sw.register('./sw.js')
     .then((reg) => {
+      s.registration = reg
+      const apply = () => {
+        updating = true
+        reg.waiting?.postMessage('update')
+      }
+      s.applyUpdate = apply
       const check = () => {
-        if (reg.waiting && sw.controller)
-          banner('Nuova versione disponibile', 'Aggiorna', () => {
-            updating = true
-            reg.waiting.postMessage('update')
-          })
+        if (!reg.waiting || !sw.controller) return
+        // Appena aperta l'app si aggiorna da sola; più tardi chiede, per non perdere ciò che si sta scrivendo.
+        if (
+          Date.now() - started < 6000 &&
+          !document.activeElement?.matches('input, textarea, select')
+        )
+          return apply()
+        banner('Nuova versione disponibile', 'Aggiorna', apply)
       }
       check()
       reg.addEventListener('updatefound', () =>
@@ -67,6 +77,7 @@ if ('serviceWorker' in navigator) {
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && navigator.onLine) reg.update().catch(() => {})
       })
+      reg.update().catch(() => {})
     })
     .catch(() => toast('Installazione non disponibile'))
 }
@@ -116,6 +127,7 @@ export async function preferences() {
   $('#preferences').innerHTML = `<section class="card"><h2>App e notifiche</h2>
  ${installed ? '' : `<button id="install">Installa l’app</button>${ios ? '<p>In Safari tocca Condividi → Aggiungi alla schermata Home.</p>' : ''}`}
  <small>Su iPhone le push funzionano dalla Home con iOS 16.4 o successivo.</small>
+ <button id="check-update">Cerca aggiornamenti</button>
  ${denied ? '<p>Permesso negato. Abilita le notifiche nelle impostazioni del sito o dell’app.</p>' : supported ? (active ? `<p class="positive">${'Notifiche attive su questo dispositivo'}</p>` : `<button class="primary" id="push">Attiva le notifiche su questo dispositivo</button>`) : '<p>Push non disponibili in questo browser.</p>'}
  ${Object.entries(types)
    .map(
@@ -125,6 +137,20 @@ export async function preferences() {
    .join('')}
  <small>Convocazioni, modifiche, campo e spogliatoio, posti liberi, promemoria e solleciti arrivano sempre: sono quelli che servono per non perdersi la partita.</small></section>`
   on('#install', install)
+  on('#check-update', async () => {
+    const reg = s.registration || (await navigator.serviceWorker?.getRegistration())
+    if (!reg) return toast('Aggiornamenti non disponibili in questo browser')
+    await reg.update()
+    if (reg.waiting) return (s.applyUpdate || (() => reg.waiting.postMessage('update')))()
+    if (reg.installing) {
+      toast('Scarico la nuova versione…')
+      reg.installing.addEventListener('statechange', (e) => {
+        if (e.target.state === 'installed') s.applyUpdate?.()
+      })
+      return
+    }
+    toast('Hai già l’ultima versione')
+  })
   on('#push', async () => {
     await subscribe()
     await preferences()
