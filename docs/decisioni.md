@@ -16,3 +16,4 @@
 - Solo organizzatori e admin possono aggiungere, riconfermare o rimuovere esterni. Chi invita raccoglie la quota. Nelle ultime tre ore interviene anche per accettare un posto libero al posto dell’esterno.
 - La classifica degli esterni è separata. Il collegamento a un membro trasferisce le iscrizioni senza cambiare gli identificatori di gol e turni. Due iscrizioni attive alla stessa partita impediscono il collegamento.
 - Anche risultato e marcatori sono modificabili solo da chi ha creato la partita o da un admin, a fine partita. Gli altri continuano a gestire la propria presenza, quota e corsa.
+- Chi crea il gruppo è il titolare. Solo il titolare nomina o revoca gli admin da Gruppo → Gestisci. Se esce, subentra il primo admin per anzianità oppure il membro più anziano. Un admin può rimuovere i membri ordinari, senza modificare gli altri admin.

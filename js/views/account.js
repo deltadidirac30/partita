@@ -108,6 +108,7 @@ export async function profile() {
 }
 export function groups() {
   const g = s.group
+  const owner=g?.created_by===s.user.id
   $('main').innerHTML = `<h1>Gruppo</h1>${
     g
       ? `<section class="card"><h2>${esc(g.name)}</h2><small>Codice invito</small><strong class="big">${esc(g.invite_code)}</strong>
@@ -116,8 +117,10 @@ export function groups() {
    .map(
      (
        m,
-     ) => `<div class="row wrap">${avatar(m.profiles)}<div class="grow">${esc(m.profiles.nickname)}<br><small>${m.role === 'admin' ? 'Admin' : roles[m.profiles.preferred_role] || 'Membro'}</small></div>
- ${s.admin && m.user_id !== s.user.id ? `<details><summary>Gestisci</summary>${m.role === 'admin' ? '' : `<button data-op="promote" data-id="${m.user_id}">Promuovi</button>`}<button data-op="remove" data-id="${m.user_id}">Rimuovi</button></details>` : ''}</div>`,
+     ) => `<div class="row wrap">${avatar(m.profiles)}<div class="grow">${esc(m.profiles.nickname)}<br><small>${g.created_by===m.user_id?'Titolare':m.role === 'admin' ? 'Admin' : roles[m.profiles.preferred_role] || 'Membro'}</small></div>
+ ${s.admin && m.user_id!==s.user.id && (owner||m.role!=='admin')?`<details class="management"><summary>Gestisci</summary>
+ ${owner?`<button data-op="${m.role==='admin'?'demote':'promote'}" data-id="${m.user_id}">${m.role==='admin'?'Revoca admin':'Nomina admin'}</button>`:''}
+ <button data-op="remove" data-id="${m.user_id}" class="danger">Rimuovi</button></details>`:''}</div>`,
    )
    .join('')}
  <button class="danger" data-op="remove" data-id="${s.user.id}">Esci dal gruppo</button></section>`
