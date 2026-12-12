@@ -1,11 +1,12 @@
-// Service worker di Partita — scheletro da completare (vedi PROMPT_CODEX.md, sezione PWA).
-// Aumenta VERSION a ogni rilascio: i telefoni scaricano i file nuovi.
-const VERSION = 'partita-v0.0.1';
-
-self.addEventListener('install', (event) => { self.skipWaiting(); });
-self.addEventListener('activate', (event) => { event.waitUntil(self.clients.claim()); });
-
-// Chrome su Android mostra il prompt di installazione solo se c'è un handler fetch.
-self.addEventListener('fetch', () => { /* TODO: cache del guscio dell'app + fallback offline */ });
-
-// TODO: 'push' e 'notificationclick' come in traccia-libri-sito/sw.js
+const VERSION='partita-v0.1.0'
+const shell=['./','index.html','style.css','manifest.webmanifest','icons/stadio.svg','icons/mark.svg','icons/icon-192.png','icons/icon-512.png','fonts/barlow.woff2','fonts/manrope.woff2','vendor/supabase.js','js/config.js','js/core.js','js/views/account.js','js/app.js']
+self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(shell))))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ for(const key of await caches.keys())if(key.startsWith('partita-v')&&key!==VERSION)await caches.delete(key)
+ await self.clients.claim()
+})()))
+self.addEventListener('fetch',e=>{
+ const req=e.request
+ if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return
+ e.respondWith(fetch(req).catch(async()=>await caches.match(req,{ignoreSearch:true})||Response.error()))
+})

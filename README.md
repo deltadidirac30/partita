@@ -3,7 +3,7 @@
 Web app per organizzare le partitelle di calcetto con gli amici: gruppi, conferma del posto, lista d'attesa,
 formazioni, turni in porta, risultati e statistiche. Si installa sul telefono come app (PWA), su iPhone e Android.
 
-**Stato**: scaffold iniziale. Lo sviluppo è affidato a Codex seguendo `AGENTS.md` e `PROMPT_CODEX.md`.
+Lo sviluppo segue le tappe elencate in fondo. Le scelte di prodotto sono in [docs/decisioni.md](docs/decisioni.md).
 
 ## Stack
 
@@ -23,7 +23,7 @@ Progetto Supabase: **Partita**, ref `zfgckamulyptirxlriqf`, regione eu-west-1, U
    (`.env.local` non va mai su git).
 2. Gli stessi due valori vanno in `js/config.js`: sono pubblici per natura, i dati li protegge RLS.
 3. Applica lo schema: `supabase link --project-ref <ref>` e poi `supabase db push`
-   (oppure incolla `supabase/migrations/001_schema_iniziale.sql` nel SQL Editor).
+   (tutte le migration in ordine).
 4. In Supabase → Authentication → URL Configuration aggiungi l'indirizzo GitHub Pages a *Site URL* e *Redirect URLs*.
 5. GitHub → Settings → Pages → *Deploy from a branch* → `main` / root.
 
@@ -44,9 +44,13 @@ Apri `http://localhost:8000/`.
 
 | Percorso | Contenuto |
 |---|---|
-| `index.html`, `manifest.webmanifest`, `sw.js` | guscio PWA (da completare) |
+| `index.html`, `manifest.webmanifest`, `sw.js` | guscio PWA |
 | `js/config.js` | URL e publishable key di Supabase |
 | `supabase/migrations/` | schema del database, migration numerate |
 | `tests/` | smoke test dello schema con PGlite |
 | `AGENTS.md` | regole per gli agenti che lavorano sul repo |
 | `PROMPT_CODEX.md` | brief completo delle funzioni per Codex |
+
+## Funzioni disponibili
+
+- 1. Accesso, registrazione, recupero, profilo, gruppi e inviti in js/views/account.js. Profili creati dal database.

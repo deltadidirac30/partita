@@ -1,18 +1,4 @@
--- =====================================================================
--- PARTITA — Migration 001: schema iniziale (PROPOSTA)
---
--- Base da cui partire, non ancora applicata al progetto Supabase.
--- Codex può modificarla prima di applicarla (supabase db push oppure
--- SQL Editor). Dopo la prima applicazione: solo migration nuove, mai
--- riscrivere questa.
---
--- Convenzioni (le stesse di traccia-libri-sito):
---  - RLS attiva su ogni tabella, policy esplicite per ruolo `authenticated`
---  - operazioni delicate (iscrizione alla partita, lista d'attesa, inviti)
---    passano da RPC SECURITY DEFINER con search_path fissato
---  - le notifiche le crea solo il database (trigger), il client le legge
--- =====================================================================
-
+-- Partita • dati condivisi e accesso ai gruppi
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
 -- ---------------------------------------------------------------------
@@ -79,9 +65,9 @@ CREATE TABLE IF NOT EXISTS public.matches (
     field_lat         DOUBLE PRECISION,
     field_lng         DOUBLE PRECISION,
     price_per_person  NUMERIC(6,2) CHECK (price_per_person >= 0),
-    payment_url       TEXT CHECK (payment_url IS NULL OR payment_url ~ '^https://'),
-    shirt_color_a     TEXT NOT NULL DEFAULT '#ffffff',      -- colore maglia squadra A
-    shirt_color_b     TEXT NOT NULL DEFAULT '#1f2937',      -- colore maglia squadra B
+    payment_url       TEXT CHECK (payment_url IS NULL OR payment_url ~ '^https://[^[:space:]]+$'),
+    shirt_color_a     TEXT CHECK (shirt_color_a ~ '^#[0-9A-Fa-f]{6}$') NOT NULL DEFAULT '#ffffff',      -- colore maglia squadra A
+    shirt_color_b     TEXT CHECK (shirt_color_b ~ '^#[0-9A-Fa-f]{6}$') NOT NULL DEFAULT '#1f2937',      -- colore maglia squadra B
     gk_rotation_min   SMALLINT NOT NULL DEFAULT 5 CHECK (gk_rotation_min BETWEEN 1 AND 30),
     status            TEXT NOT NULL DEFAULT 'scheduled'
                       CHECK (status IN ('scheduled','cancelled','played')),
@@ -201,19 +187,39 @@ CREATE TABLE IF NOT EXISTS public.push_config (
 -- ---------------------------------------------------------------------
 -- 5. Funzioni di supporto per le policy
 -- ---------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.is_group_member(p_group UUID)
+CREATE SCHEMA private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA private TO authenticated;
+-- Solo le facciate senza privilegi elevati sono visibili a PostgREST.
+CREATE FUNCTION private.expose(f regprocedure) RETURNS void LANGUAGE plpgsql SET search_path = public AS $$
+DECLARE r record;
+BEGIN
+  SELECT proname,pg_get_function_arguments(oid) args,pg_get_function_result(oid) result,
+    (SELECT string_agg('$'||i,',') FROM generate_series(1,pronargs) i) params,
+    pg_get_function_identity_arguments(oid) identity_args
+    INTO STRICT r FROM pg_proc WHERE oid=f AND pronamespace='private'::regnamespace;
+  EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon',f);
+  EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated',f);
+  EXECUTE format('CREATE OR REPLACE FUNCTION public.%I(%s) RETURNS %s LANGUAGE sql SECURITY INVOKER SET search_path=public AS %L',
+    r.proname,r.args,r.result,format('SELECT private.%I(%s)',r.proname,r.params));
+  EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC, anon',r.proname,r.identity_args);
+  EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO authenticated',r.proname,r.identity_args);
+END $$;
+REVOKE ALL ON FUNCTION private.expose(regprocedure) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION private.is_group_member(p_group UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-    SELECT EXISTS (SELECT 1 FROM group_members WHERE group_id = p_group AND user_id = auth.uid());
+    SELECT EXISTS (SELECT 1 FROM group_members WHERE group_id = p_group AND user_id = (select auth.uid()));
 $$;
 
-CREATE OR REPLACE FUNCTION public.is_group_admin(p_group UUID)
+CREATE OR REPLACE FUNCTION private.is_group_admin(p_group UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-    SELECT EXISTS (SELECT 1 FROM group_members WHERE group_id = p_group AND user_id = auth.uid() AND role = 'admin');
+    SELECT EXISTS (SELECT 1 FROM group_members WHERE group_id = p_group AND user_id = (select auth.uid()) AND role = 'admin');
 $$;
 
-CREATE OR REPLACE FUNCTION public.match_group(p_match UUID)
+CREATE OR REPLACE FUNCTION private.match_group(p_match UUID)
 RETURNS UUID LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-    SELECT group_id FROM matches WHERE id = p_match;
+    SELECT group_id FROM matches WHERE id = p_match AND private.is_group_member(group_id);
 $$;
 
 -- ---------------------------------------------------------------------
@@ -235,91 +241,48 @@ ALTER TABLE public.push_config        ENABLE ROW LEVEL SECURITY;
 
 -- profiles: chi condivide un gruppo con me può vedermi; modifico solo il mio
 CREATE POLICY "profiles: lettura compagni" ON public.profiles FOR SELECT TO authenticated
-    USING (id = auth.uid() OR EXISTS (
+    USING (id = (select auth.uid()) OR EXISTS (
         SELECT 1 FROM group_members a JOIN group_members b ON a.group_id = b.group_id
-        WHERE a.user_id = auth.uid() AND b.user_id = profiles.id));
-CREATE POLICY "profiles: inserisco il mio" ON public.profiles FOR INSERT TO authenticated
-    WITH CHECK (id = auth.uid());
+        WHERE a.user_id = (select auth.uid()) AND b.user_id = profiles.id));
 CREATE POLICY "profiles: modifico il mio" ON public.profiles FOR UPDATE TO authenticated
-    USING (id = auth.uid()) WITH CHECK (id = auth.uid());
+    USING (id = (select auth.uid())) WITH CHECK (id = (select auth.uid()));
 
--- groups: visibili ai membri; creazione libera; modifica/eliminazione agli admin
 CREATE POLICY "groups: lettura membri" ON public.groups FOR SELECT TO authenticated
-    USING (public.is_group_member(id));
-CREATE POLICY "groups: creazione" ON public.groups FOR INSERT TO authenticated
-    WITH CHECK (created_by = auth.uid());
-CREATE POLICY "groups: modifica admin" ON public.groups FOR UPDATE TO authenticated
-    USING (public.is_group_admin(id));
-CREATE POLICY "groups: elimina admin" ON public.groups FOR DELETE TO authenticated
-    USING (public.is_group_admin(id));
-
--- group_members: lettura ai membri; si entra solo con join_group(); esco io o mi toglie un admin
+    USING (private.is_group_member(id));
 CREATE POLICY "group_members: lettura membri" ON public.group_members FOR SELECT TO authenticated
-    USING (public.is_group_member(group_id));
-CREATE POLICY "group_members: uscita o rimozione" ON public.group_members FOR DELETE TO authenticated
-    USING (user_id = auth.uid() OR public.is_group_admin(group_id));
-
--- fields: membri leggono e creano; modifica a chi l'ha creato o agli admin
+    USING (private.is_group_member(group_id));
 CREATE POLICY "fields: lettura membri" ON public.fields FOR SELECT TO authenticated
-    USING (public.is_group_member(group_id));
+    USING (private.is_group_member(group_id));
 CREATE POLICY "fields: creazione membri" ON public.fields FOR INSERT TO authenticated
-    WITH CHECK (public.is_group_member(group_id) AND created_by = auth.uid());
-CREATE POLICY "fields: modifica" ON public.fields FOR UPDATE TO authenticated
-    USING (created_by = auth.uid() OR public.is_group_admin(group_id));
-CREATE POLICY "fields: elimina" ON public.fields FOR DELETE TO authenticated
-    USING (created_by = auth.uid() OR public.is_group_admin(group_id));
-
--- matches: membri leggono e creano; modifica all'organizzatore o agli admin
+    WITH CHECK (private.is_group_member(group_id) AND created_by = (select auth.uid()));
 CREATE POLICY "matches: lettura membri" ON public.matches FOR SELECT TO authenticated
-    USING (public.is_group_member(group_id));
-CREATE POLICY "matches: creazione membri" ON public.matches FOR INSERT TO authenticated
-    WITH CHECK (public.is_group_member(group_id) AND created_by = auth.uid());
-CREATE POLICY "matches: modifica organizzatore" ON public.matches FOR UPDATE TO authenticated
-    USING (created_by = auth.uid() OR public.is_group_admin(group_id));
-CREATE POLICY "matches: elimina organizzatore" ON public.matches FOR DELETE TO authenticated
-    USING (created_by = auth.uid() OR public.is_group_admin(group_id));
-
--- match_players: lettura ai membri. Le iscrizioni passano SOLO da RPC
--- (join_match / leave_match / claim_spot / reconfirm_match), perché il
+    USING (private.is_group_member(group_id));
 -- controllo dei posti deve essere atomico. Squadre e posizioni le aggiorna
--- l'organizzatore tramite RPC set_lineup (da scrivere).
 CREATE POLICY "match_players: lettura membri" ON public.match_players FOR SELECT TO authenticated
-    USING (public.is_group_member(public.match_group(match_id)));
+    USING (private.is_group_member(private.match_group(match_id)));
 REVOKE INSERT, UPDATE, DELETE ON public.match_players FROM anon, authenticated;
 
--- lineup, turni portiere, eventi: membri leggono; scrive l'organizzatore o un admin
--- (Codex: valutare se permettere a qualunque partecipante di segnare gol/assist)
 CREATE POLICY "match_lineups: lettura" ON public.match_lineups FOR SELECT TO authenticated
-    USING (public.is_group_member(public.match_group(match_id)));
+    USING (private.is_group_member(private.match_group(match_id)));
 CREATE POLICY "goalkeeper_turns: lettura" ON public.goalkeeper_turns FOR SELECT TO authenticated
-    USING (public.is_group_member(public.match_group(match_id)));
+    USING (private.is_group_member(private.match_group(match_id)));
 CREATE POLICY "match_events: lettura" ON public.match_events FOR SELECT TO authenticated
-    USING (public.is_group_member(public.match_group(match_id)));
-CREATE POLICY "match_events: scrittura partecipanti" ON public.match_events FOR INSERT TO authenticated
-    WITH CHECK (created_by = auth.uid() AND EXISTS (
-        SELECT 1 FROM match_players mp WHERE mp.match_id = match_events.match_id
-          AND mp.user_id = auth.uid() AND mp.status = 'confirmed'));
-CREATE POLICY "match_events: elimina autore" ON public.match_events FOR DELETE TO authenticated
-    USING (created_by = auth.uid());
-
+    USING (private.is_group_member(private.match_group(match_id)));
 -- attività: le vedono i membri del gruppo, le scrive solo il proprietario
 CREATE POLICY "match_activities: lettura" ON public.match_activities FOR SELECT TO authenticated
-    USING (public.is_group_member(public.match_group(match_id)));
-CREATE POLICY "match_activities: scrivo le mie" ON public.match_activities FOR ALL TO authenticated
-    USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
-
+    USING (private.is_group_member(private.match_group(match_id)));
 -- notifiche: leggo e segno lette le mie; le crea solo il database
 CREATE POLICY "notifications: lettura proprie" ON public.notifications FOR SELECT TO authenticated
-    USING (user_id = auth.uid());
+    USING (user_id = (select auth.uid()));
 CREATE POLICY "notifications: segna lette" ON public.notifications FOR UPDATE TO authenticated
-    USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+    USING (user_id = (select auth.uid())) WITH CHECK (user_id = (select auth.uid()));
 REVOKE INSERT, UPDATE ON public.notifications FROM anon, authenticated;
 GRANT UPDATE (read_at) ON public.notifications TO authenticated;
 
 CREATE POLICY "push_subscriptions: lettura proprie" ON public.push_subscriptions FOR SELECT TO authenticated
-    USING (user_id = auth.uid());
+    USING (user_id = (select auth.uid()));
 CREATE POLICY "push_subscriptions: elimina proprie" ON public.push_subscriptions FOR DELETE TO authenticated
-    USING (user_id = auth.uid());
+    USING (user_id = (select auth.uid()));
 REVOKE INSERT, UPDATE ON public.push_subscriptions FROM anon, authenticated;
 
 REVOKE ALL ON public.push_config FROM anon, authenticated;
@@ -329,20 +292,20 @@ REVOKE ALL ON public.push_config FROM anon, authenticated;
 -- ---------------------------------------------------------------------
 
 -- Entra in un gruppo con il codice invito
-CREATE OR REPLACE FUNCTION public.join_group(p_code TEXT)
+CREATE OR REPLACE FUNCTION private.join_group(p_code TEXT)
 RETURNS UUID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE v_group UUID;
 BEGIN
-    IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Accesso richiesto'; END IF;
+    IF (select auth.uid()) IS NULL THEN RAISE EXCEPTION 'Accesso richiesto'; END IF;
     SELECT id INTO v_group FROM groups WHERE invite_code = lower(trim(p_code));
     IF v_group IS NULL THEN RAISE EXCEPTION 'Codice invito non valido'; END IF;
-    INSERT INTO group_members (group_id, user_id) VALUES (v_group, auth.uid())
+    INSERT INTO group_members (group_id, user_id) VALUES (v_group, (select auth.uid()))
     ON CONFLICT DO NOTHING;
     RETURN v_group;
 END; $$;
 
 -- Chi crea un gruppo ne diventa admin
-CREATE OR REPLACE FUNCTION public.on_group_created()
+CREATE OR REPLACE FUNCTION private.on_group_created()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
     INSERT INTO group_members (group_id, user_id, role) VALUES (NEW.id, NEW.created_by, 'admin')
@@ -351,150 +314,27 @@ BEGIN
 END; $$;
 DROP TRIGGER IF EXISTS groups_add_creator ON public.groups;
 CREATE TRIGGER groups_add_creator AFTER INSERT ON public.groups
-    FOR EACH ROW EXECUTE FUNCTION public.on_group_created();
+    FOR EACH ROW EXECUTE FUNCTION private.on_group_created();
 
--- Confermo il posto. L'ultimo posto va a uno solo: la riga della partita
--- viene bloccata (FOR UPDATE), quindi due conferme simultanee si mettono in fila.
--- Ritorna 'confirmed' oppure 'waitlist'.
-CREATE OR REPLACE FUNCTION public.join_match(p_match UUID)
-RETURNS TEXT LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE
-    v_m        matches%ROWTYPE;
-    v_taken    INTEGER;
-    v_status   TEXT;
-BEGIN
-    IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Accesso richiesto'; END IF;
-    SELECT * INTO v_m FROM matches WHERE id = p_match FOR UPDATE;
-    IF NOT FOUND OR NOT is_group_member(v_m.group_id) THEN RAISE EXCEPTION 'Partita non trovata'; END IF;
-    IF v_m.status <> 'scheduled' OR v_m.starts_at < NOW() THEN RAISE EXCEPTION 'Iscrizioni chiuse'; END IF;
-
-    SELECT count(*) INTO v_taken FROM match_players
-     WHERE match_id = p_match AND status = 'confirmed' AND user_id <> auth.uid();
-
-    v_status := CASE WHEN v_taken < v_m.capacity THEN 'confirmed' ELSE 'waitlist' END;
-
-    INSERT INTO match_players (match_id, user_id, status, confirmed_revision, waitlist_since, updated_at)
-    VALUES (p_match, auth.uid(), v_status,
-            CASE WHEN v_status = 'confirmed' THEN v_m.revision END,
-            CASE WHEN v_status = 'waitlist' THEN NOW() END, NOW())
-    ON CONFLICT (match_id, user_id) DO UPDATE SET
-        status = EXCLUDED.status,
-        confirmed_revision = EXCLUDED.confirmed_revision,
-        waitlist_since = CASE WHEN match_players.status = 'waitlist' THEN match_players.waitlist_since
-                              ELSE EXCLUDED.waitlist_since END,
-        updated_at = NOW();
-    RETURN v_status;
-END; $$;
-
--- Non vengo più (o non vengo proprio). Se liberavo un posto, la lista
--- d'attesa viene avvisata: decide Codex se promuovere in automatico il primo
--- (scelta proposta: promozione automatica del primo + notifica, vedi PROMPT_CODEX.md).
-CREATE OR REPLACE FUNCTION public.leave_match(p_match UUID)
-RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE
-    v_m        matches%ROWTYPE;
-    v_was      TEXT;
-    v_next     UUID;
-BEGIN
-    IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Accesso richiesto'; END IF;
-    SELECT * INTO v_m FROM matches WHERE id = p_match FOR UPDATE;
-    IF NOT FOUND OR NOT is_group_member(v_m.group_id) THEN RAISE EXCEPTION 'Partita non trovata'; END IF;
-
-    SELECT status INTO v_was FROM match_players WHERE match_id = p_match AND user_id = auth.uid();
-
-    INSERT INTO match_players (match_id, user_id, status, updated_at)
-    VALUES (p_match, auth.uid(), 'declined', NOW())
-    ON CONFLICT (match_id, user_id) DO UPDATE SET
-        status = 'declined', confirmed_revision = NULL, waitlist_since = NULL,
-        team = NULL, pitch_role = NULL, pitch_x = NULL, pitch_y = NULL, updated_at = NOW();
-
-    IF v_was IN ('confirmed','needs_reconfirm') AND v_m.status = 'scheduled' THEN
-        SELECT user_id INTO v_next FROM match_players
-         WHERE match_id = p_match AND status = 'waitlist'
-         ORDER BY waitlist_since LIMIT 1;
-        IF v_next IS NOT NULL THEN
-            UPDATE match_players SET status = 'confirmed', confirmed_revision = v_m.revision,
-                   waitlist_since = NULL, updated_at = NOW()
-             WHERE match_id = p_match AND user_id = v_next;
-            INSERT INTO notifications (user_id, type, match_id, group_id)
-            VALUES (v_next, 'promoted_from_waitlist', p_match, v_m.group_id);
-        END IF;
-    END IF;
-END; $$;
-
--- Cambio di orario o campo: aumenta la revisione e chiede a tutti i confermati
--- di riconfermare (trigger). Chi non riconferma entro una scadenza decisa da
--- Codex (es. 24 h o 3 h prima) perde il posto a favore della lista d'attesa.
-CREATE OR REPLACE FUNCTION public.on_match_changed()
-RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-BEGIN
-    IF NEW.starts_at IS DISTINCT FROM OLD.starts_at
-       OR NEW.field_name IS DISTINCT FROM OLD.field_name
-       OR NEW.field_lat IS DISTINCT FROM OLD.field_lat
-       OR NEW.field_lng IS DISTINCT FROM OLD.field_lng THEN
-        NEW.revision := OLD.revision + 1;
-    END IF;
-    NEW.updated_at := NOW();
-    RETURN NEW;
-END; $$;
-DROP TRIGGER IF EXISTS matches_bump_revision ON public.matches;
-CREATE TRIGGER matches_bump_revision BEFORE UPDATE ON public.matches
-    FOR EACH ROW EXECUTE FUNCTION public.on_match_changed();
-
-CREATE OR REPLACE FUNCTION public.after_match_changed()
-RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-BEGIN
-    IF NEW.revision > OLD.revision THEN
-        UPDATE match_players SET status = 'needs_reconfirm', updated_at = NOW()
-         WHERE match_id = NEW.id AND status = 'confirmed';
-        INSERT INTO notifications (user_id, type, match_id, group_id, payload)
-        SELECT user_id, 'match_changed', NEW.id, NEW.group_id,
-               jsonb_build_object('old_starts_at', OLD.starts_at, 'new_starts_at', NEW.starts_at,
-                                  'old_field', OLD.field_name, 'new_field', NEW.field_name)
-          FROM match_players WHERE match_id = NEW.id AND status IN ('needs_reconfirm','waitlist');
-    END IF;
-    IF NEW.status = 'cancelled' AND OLD.status <> 'cancelled' THEN
-        INSERT INTO notifications (user_id, type, match_id, group_id)
-        SELECT user_id, 'match_cancelled', NEW.id, NEW.group_id
-          FROM match_players WHERE match_id = NEW.id AND status <> 'declined';
-    END IF;
-    RETURN NEW;
-END; $$;
-DROP TRIGGER IF EXISTS matches_notify_change ON public.matches;
-CREATE TRIGGER matches_notify_change AFTER UPDATE ON public.matches
-    FOR EACH ROW EXECUTE FUNCTION public.after_match_changed();
-
--- Riconferma dopo un cambio: tiene il posto che si aveva
-CREATE OR REPLACE FUNCTION public.reconfirm_match(p_match UUID)
-RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_rev INTEGER;
-BEGIN
-    SELECT revision INTO v_rev FROM matches WHERE id = p_match;
-    UPDATE match_players SET status = 'confirmed', confirmed_revision = v_rev, updated_at = NOW()
-     WHERE match_id = p_match AND user_id = auth.uid() AND status = 'needs_reconfirm';
-    IF NOT FOUND THEN RAISE EXCEPTION 'Niente da riconfermare'; END IF;
-END; $$;
-
--- Permessi sulle RPC
-REVOKE ALL ON FUNCTION public.join_group(TEXT)      FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.join_match(UUID)      FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.leave_match(UUID)     FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.reconfirm_match(UUID) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.join_group(TEXT)      TO authenticated;
-GRANT EXECUTE ON FUNCTION public.join_match(UUID)      TO authenticated;
-GRANT EXECUTE ON FUNCTION public.leave_match(UUID)     TO authenticated;
-GRANT EXECUTE ON FUNCTION public.reconfirm_match(UUID) TO authenticated;
-REVOKE ALL ON FUNCTION public.on_group_created()    FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.on_match_changed()    FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.after_match_changed() FROM PUBLIC, anon, authenticated;
-
--- ---------------------------------------------------------------------
--- 8. Da fare (Codex)
---  - profilo creato al signup (trigger su auth.users con nickname dai metadata)
---  - set_lineup(match, team, formation, players jsonb) per organizzatore/admin
---  - generate_goalkeeper_turns(match): ordine casuale, turni di gk_rotation_min
---  - notify_match_created, reminder (pg_cron), push via Edge Function send-push
---  - scadenza della riconferma e promozione dalla lista d'attesa
---  - viste/RPC per le statistiche (V/P/S, gol, assist, premi divertenti)
---  - get_advisors (security + performance) dopo ogni migration
--- ---------------------------------------------------------------------
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON profiles,groups,group_members,fields,matches,match_players,match_lineups,
+ goalkeeper_turns,match_events,match_activities,notifications,push_subscriptions TO authenticated;
+GRANT UPDATE(nickname,avatar,preferred_role,shirt_number) ON profiles TO authenticated;
+GRANT UPDATE(read_at) ON notifications TO authenticated;
+GRANT DELETE ON push_subscriptions TO authenticated;
+GRANT INSERT(group_id,name,address,lat,lng,created_by) ON fields TO authenticated;
+REVOKE ALL ON FUNCTION private.on_group_created() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.is_group_member(uuid),private.is_group_admin(uuid),private.match_group(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION private.is_group_member(uuid),private.is_group_admin(uuid),private.match_group(uuid) TO authenticated;
+SELECT private.expose('private.join_group(text)');
+CREATE INDEX ON groups(created_by);
+CREATE INDEX ON fields(created_by);
+CREATE INDEX ON matches(created_by);
+CREATE INDEX ON matches(field_id);
+CREATE INDEX ON goalkeeper_turns(user_id);
+CREATE INDEX ON match_events(scorer_id);
+CREATE INDEX ON match_events(assist_id);
+CREATE INDEX ON match_events(created_by);
+CREATE INDEX ON match_activities(user_id);
+CREATE INDEX ON notifications(match_id);
+CREATE INDEX ON notifications(group_id);

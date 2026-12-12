@@ -1,0 +1,6 @@
+# Librerie locali
+
+File distribuiti dai pacchetti npm, con licenze accanto ai file.
+
+- @supabase/supabase-js 2.120.0, UMD, MIT
+- In fonts/ si trovano @fontsource/barlow-condensed 5.3.1 e @fontsource-variable/manrope 5.3.2, latino WOFF2, OFL 1.1.
