@@ -14,3 +14,6 @@ tests/assets/
 # Sistema
 .DS_Store
 *.log
+
+# Video promozionale (pesante, fuori dal repo)
+promo/
