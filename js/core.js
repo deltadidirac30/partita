@@ -168,19 +168,28 @@ export const tones = {
   yellow: 'Giallo',
   black: 'Nero',
 }
-// Tema: 'light', 'dark' oppure niente (segue il telefono).
-export function setTheme(theme) {
+// Stile ('classico', 'tabellone', 'riflettori') e tema ('light', 'dark' o niente = telefono).
+// Tabellone è sempre chiaro e Riflettori sempre scuro.
+export const styles = { classico: 'Classico', tabellone: 'Tabellone', riflettori: 'Riflettori' }
+export function applyLook(style = localStorage.style, theme = localStorage.theme) {
   const root = document.documentElement
-  if (theme === 'light' || theme === 'dark') {
-    localStorage.theme = theme
-    root.dataset.theme = theme
+  if (style in styles && style !== 'classico') {
+    localStorage.style = style
+    root.dataset.style = style
   } else {
-    localStorage.removeItem('theme')
-    delete root.dataset.theme
+    localStorage.removeItem('style')
+    delete root.dataset.style
   }
+  if (theme === 'light' || theme === 'dark') localStorage.theme = theme
+  else localStorage.removeItem('theme')
+  const forced = { tabellone: 'light', riflettori: 'dark' }[root.dataset.style]
+  const effective = forced || localStorage.theme
+  if (effective) root.dataset.theme = effective
+  else delete root.dataset.theme
   const bg = getComputedStyle(root).getPropertyValue('--bg').trim()
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg)
 }
+export const setTheme = (theme) => applyLook(localStorage.style, theme)
 // "2" diventa "Campo 2", "B" diventa "Spogliatoio B": come nelle notifiche.
 export function arrival(m) {
   const label = (v, prefix) => (!v ? '' : /^[0-9A-Za-z]{1,3}$/.test(v) ? prefix + ' ' + v : v)

@@ -28,6 +28,8 @@ import {
   icon,
   cached,
   initials,
+  styles,
+  applyLook,
 } from '../core.js'
 const nick = (value) =>
   field(
@@ -209,8 +211,16 @@ export async function profile() {
  <div class="row"><label class="grow">Numero di maglia<input type="number" name="shirt_number" min="0" max="99" value="${esc(p.shirt_number ?? '')}"></label></div>
  <div><span class="label">Piede</span>${segments('foot', feet, p.foot, 'Piede preferito')}</div>
  <button class="primary">Salva profilo</button></form>
- <section class="card"><h2>Aspetto</h2>${segments('theme', { auto: 'Automatico', light: 'Chiaro', dark: 'Scuro' }, theme, 'Tema')}
- <small>Automatico segue il tema del telefono.</small></section>
+ <section class="card look"><h2>Aspetto</h2>
+ <div class="styles" role="radiogroup" aria-label="Stile dell’app">${Object.entries(styles)
+   .map(
+     ([k, label]) =>
+       `<label class="style-pick pick-${k}"><input type="radio" name="app_style" value="${k}" ${(p.app_style || 'classico') === k ? 'checked' : ''}>
+ <span class="preview" aria-hidden="true"><b></b><i></i><i></i></span><span>${label}</span></label>`,
+   )
+   .join('')}</div>
+ <small>${{ classico: 'Pulito e chiaro, con il verde del campo.', tabellone: 'Come un programma di gara stampato: crema, nero e rosso cartellino. Sempre chiaro.', riflettori: 'Nero da partita in notturna, numeri grandi. Sempre scuro.' }[p.app_style || 'classico']}</small>
+ ${(p.app_style || 'classico') === 'classico' ? `<div><span class="label">Tema</span>${segments('theme', { auto: 'Automatico', light: 'Chiaro', dark: 'Scuro' }, theme, 'Tema')}</div><small>Automatico segue il tema del telefono.</small>` : ''}</section>
  <section id="preferences" class="stack"></section>
  <details class="card"><summary>Modifica email o password</summary><form id="email">${email(s.user.email)}<button>Cambia email</button></form><form id="pass">${password()}<button>Cambia password</button></form></details>
  <button id="logout" class="danger">Esci dall’account</button>`
@@ -237,6 +247,16 @@ export async function profile() {
     toast('Voti salvati')
   })
   on('[name=theme]', (el) => setTheme(el.value), 'change')
+  on(
+    '[name=app_style]',
+    async (el) => {
+      applyLook(el.value)
+      await result(db.from('profiles').update({ app_style: el.value }).eq('id', p.id))
+      invalidate()
+      await s.render()
+    },
+    'change',
+  )
   on(
     '#photo',
     async (el) => {

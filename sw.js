@@ -1,4 +1,4 @@
-const VERSION = 'partita-v2.5.0'
+const VERSION = 'partita-v2.6.0'
 const shell = [
   'js/views/guests.js',
   'js/views/overview.js',
@@ -40,6 +40,8 @@ const shell = [
   'fonts/geist-mono-latin.woff2',
   'fonts/geist-latin.woff2',
   'fonts/geist-mono-latin-ext.woff2',
+  'fonts/archivo-latin.woff2',
+  'fonts/archivo-latin-ext.woff2',
 
   'vendor/supabase.js',
   'js/config.js',

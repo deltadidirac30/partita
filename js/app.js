@@ -16,6 +16,7 @@ import {
   on,
   task,
   toast,
+  applyLook,
 } from './core.js'
 import { login, profile, groups } from './views/account.js'
 const params = new URLSearchParams(location.search)
@@ -77,6 +78,8 @@ async function render() {
   )
   if (s.user?.id !== user || queued) return
   s.profile = p
+  // Lo stile segue l'account: se su questo telefono è diverso, si allinea.
+  if ((p.app_style || 'classico') !== (localStorage.style || 'classico')) applyLook(p.app_style)
   s.group = list.find((g) => g.id === localStorage.active) || list[0]
   s.members = s.group
     ? await cached('members:' + s.group.id, () =>

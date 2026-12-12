@@ -1705,3 +1705,324 @@ nav a.next-match[aria-current] > span {
     color: #0f1110;
   }
 }
+
+/* ============================================================================
+   Stili a scelta (profilo → Aspetto). Classico è lo stile di base qui sopra.
+   ============================================================================ */
+@font-face {
+  font-family: Archivo;
+  src: url(fonts/archivo-latin.woff2);
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: Archivo;
+  src: url(fonts/archivo-latin-ext.woff2);
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  unicode-range: U+0100-024F, U+1E00-1EFF;
+}
+
+/* --- Tabellone: programma di gara stampato -------------------------------- */
+:root[data-style='tabellone'] {
+  color-scheme: light;
+  --bg: #f3eee4;
+  --surface: #f8f4ec;
+  --line: #d6ccbc;
+  --fill: #e8e1d3;
+  --ink: #16130f;
+  --ink-2: #6d655a;
+  --accent: #d42b25;
+  --accent-soft: #f6e0da;
+  --warn: #9a5b12;
+  --warn-soft: #f1e4cc;
+  --bad: #b3261e;
+  --pitch: #3e6b4f;
+}
+[data-style='tabellone'] body {
+  font-family: Archivo, Geist, sans-serif;
+}
+[data-style='tabellone'] h1,
+[data-style='tabellone'] .big,
+[data-style='tabellone'] .kpis div,
+[data-style='tabellone'] .numbers strong,
+[data-style='tabellone'] .overall strong,
+[data-style='tabellone'] .rsvp strong,
+[data-style='tabellone'] .rsvp h2 {
+  font-family: Archivo, sans-serif;
+  font-stretch: 62%;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+[data-style='tabellone'] h1 {
+  font-size: 40px;
+  line-height: 0.92;
+}
+[data-style='tabellone'] h2 {
+  font-family: Archivo, sans-serif;
+  font-stretch: 75%;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  font-size: 18px;
+}
+[data-style='tabellone'] .kpis div {
+  font-size: 40px;
+}
+[data-style='tabellone'] .card,
+[data-style='tabellone'] dialog {
+  border-radius: 4px;
+  border: 0;
+  border-top: 2px solid var(--ink);
+  background: transparent;
+  padding-inline: 2px;
+}
+[data-style='tabellone'] .card.block {
+  padding-inline: 0;
+}
+[data-style='tabellone'] button,
+[data-style='tabellone'] .btn,
+[data-style='tabellone'] input,
+[data-style='tabellone'] select,
+[data-style='tabellone'] textarea,
+[data-style='tabellone'] .segments,
+[data-style='tabellone'] .segments span,
+[data-style='tabellone'] .action-bar,
+[data-style='tabellone'] .tile,
+[data-style='tabellone'] .menu-list,
+[data-style='tabellone'] .arrival,
+[data-style='tabellone'] .rsvp .choice button {
+  border-radius: 3px;
+}
+[data-style='tabellone'] button,
+[data-style='tabellone'] .btn {
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  font-family: Archivo, sans-serif;
+  font-stretch: 80%;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+[data-style='tabellone'] .primary,
+[data-style='tabellone'] .rsvp .yes {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+[data-style='tabellone'] .quiet,
+[data-style='tabellone'] .tabs > *,
+[data-style='tabellone'] .menu-list > * {
+  border: 0;
+  text-transform: none;
+  font-stretch: 100%;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+[data-style='tabellone'] .tabs > .active {
+  border-bottom: 3px solid var(--accent);
+  font-weight: 700;
+}
+[data-style='tabellone'] .chips span,
+[data-style='tabellone'] .pill {
+  border-radius: 2px;
+  background: transparent;
+  border: 1px solid var(--ink);
+  font-family: Mono, monospace;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+[data-style='tabellone'] .pill.warn {
+  border-color: var(--warn);
+}
+[data-style='tabellone'] .pill.good {
+  background: var(--ink);
+  color: var(--bg);
+}
+[data-style='tabellone'] .rsvp.done,
+[data-style='tabellone'] .rsvp.queue,
+[data-style='tabellone'] .arrival {
+  background: transparent;
+  border-top-color: var(--accent);
+}
+[data-style='tabellone'] .rsvp.done .badge {
+  background: var(--accent);
+}
+[data-style='tabellone'] .meter div:first-child,
+[data-style='tabellone'] .balance .scale i {
+  background: var(--ink);
+}
+[data-style='tabellone'] .avatar {
+  border-radius: 3px;
+}
+[data-style='tabellone'] nav a.next-match > span {
+  border-radius: 6px;
+  background: var(--accent);
+}
+[data-style='tabellone'] .group-hero {
+  background: transparent;
+}
+
+/* --- Riflettori: notturna, nero e numeri grandi ---------------------------- */
+:root[data-style='riflettori'] {
+  color-scheme: dark;
+  --bg: #0b0b0c;
+  --surface: #161618;
+  --line: #2a2a2d;
+  --fill: #232326;
+  --ink: #f5f5f4;
+  --ink-2: #8e8e93;
+  --accent: #f5f5f4;
+  --accent-soft: #232326;
+  --warn: #ffb35c;
+  --warn-soft: #2e2216;
+  --bad: #ff6b61;
+  --pitch: #16301f;
+}
+[data-style='riflettori'] .card,
+[data-style='riflettori'] dialog {
+  border: 0;
+  border-radius: 24px;
+}
+[data-style='riflettori'] button,
+[data-style='riflettori'] .btn,
+[data-style='riflettori'] input,
+[data-style='riflettori'] select,
+[data-style='riflettori'] .rsvp .choice button {
+  border-radius: 16px;
+  border-color: var(--line);
+}
+[data-style='riflettori'] .primary,
+[data-style='riflettori'] .rsvp .yes {
+  background: #f5f5f4;
+  border-color: #f5f5f4;
+  color: #0b0b0c;
+}
+[data-style='riflettori'] h1 {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+[data-style='riflettori'] .kpis div,
+[data-style='riflettori'] .numbers strong,
+[data-style='riflettori'] .overall strong,
+[data-style='riflettori'] .big {
+  font-weight: 250;
+  letter-spacing: -0.05em;
+}
+[data-style='riflettori'] .kpis div {
+  font-size: 40px;
+}
+[data-style='riflettori'] .pitch svg {
+  filter: drop-shadow(0 0 28px rgb(255 255 255 / 0.06));
+}
+[data-style='riflettori'] .rsvp.done {
+  background: #1c2a20;
+}
+[data-style='riflettori'] .rsvp.done .badge,
+[data-style='riflettori'] nav a.next-match > span {
+  background: #f5f5f4;
+  color: #0b0b0c;
+}
+[data-style='riflettori'] .arrival {
+  background: var(--surface);
+  color: var(--ink);
+}
+[data-style='riflettori'] .group-hero {
+  background: radial-gradient(
+    ellipse at 50% -20%,
+    color-mix(in srgb, var(--tone, #2f7a52) 35%, transparent),
+    var(--surface) 70%
+  );
+}
+
+/* --- Scelta dello stile nel profilo ---------------------------------------- */
+.styles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.style-pick {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  font-size: 13px;
+  cursor: pointer;
+}
+.style-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.style-pick .preview {
+  width: 100%;
+  height: 78px;
+  border-radius: 12px;
+  display: grid;
+  align-content: end;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--line);
+}
+.style-pick .preview b {
+  height: 12px;
+  width: 70%;
+  border-radius: 2px;
+}
+.style-pick .preview i {
+  height: 6px;
+  border-radius: 3px;
+}
+.style-pick:has(input:checked) .preview {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--ink);
+}
+.style-pick:has(input:checked) > span:last-child {
+  font-weight: 600;
+}
+.pick-classico .preview {
+  background: #f6f6f4;
+}
+.pick-classico b {
+  background: #141614;
+}
+.pick-classico i {
+  background: #2f7a52;
+}
+.pick-classico i + i {
+  background: #e8e8e4;
+}
+.pick-tabellone .preview {
+  background: #f3eee4;
+  border-radius: 3px;
+}
+.pick-tabellone b {
+  background: #16130f;
+}
+.pick-tabellone i {
+  background: #d42b25;
+}
+.pick-tabellone i + i {
+  background: #16130f;
+  height: 2px;
+}
+.pick-riflettori .preview {
+  background: #0b0b0c;
+  border-radius: 16px;
+}
+.pick-riflettori b {
+  background: #f5f5f4;
+}
+.pick-riflettori i {
+  background: #2a2a2d;
+}
+.pick-riflettori i + i {
+  background: #3a6fc4;
+}
