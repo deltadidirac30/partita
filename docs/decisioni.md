@@ -12,3 +12,4 @@
 - La copia offline contiene nome del gruppo e fino a venti partite future con nome del campo, orario e formato. Rimane nella sessione della scheda e viene rimossa al logout.
 - La durata si sceglie da “Ogni 5 min”. Il conto alla rovescia è automatico. Audio e schermo acceso sono facoltativi. Ogni giocatore riceve un solo avviso col suo primo turno per sorteggio.
 - I vecchi colori restano nel database per compatibilità. L’app usa sempre Chiari e Scuri, anche per le partite già create.
+- Chi organizza può segnare una quota come pagata e verificata o correggerla. Le dichiarazioni dei giocatori restano da verificare. I solleciti escludono gli esterni. La prenotazione si azzera se cambia campo.

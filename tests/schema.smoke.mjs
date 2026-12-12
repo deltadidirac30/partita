@@ -50,7 +50,7 @@ const f = (
 const m = (
   await as(
     0,
-    `select create_match('${g}','${f}',now()+interval '2 days','{"format":5,"duration":60,"a":"#ffffff","b":"#000000"}') id`,
+    `select create_match('${g}','${f}',now()+interval '2 days','{"format":5,"duration":60,"price":8,"a":"#ffffff","b":"#000000"}') id`,
   )
 ).id
 const join = (i) => as(i, `select join_match('${m}') s`)
@@ -122,6 +122,13 @@ await assert.rejects(generate(3,3))
 await generate(3)
 assert.equal((await run('select * from goalkeeper_turns')).length, 12)
 assert.equal((await run("select * from notifications where type='keeper_draw'")).length,4)
+const organize=(i,action,player=users[3],value=true)=>as(i,`select organize('${m}','${action}','${player}',${value}) n`)
+await assert.rejects(organize(3,'book'))
+await organize(0,'book')
+await assert.rejects(organize(3,'paid',users[0]))
+await organize(0,'paid')
+assert.equal((await organize(0,'remind')).n,3)
+assert.equal((await run("select * from notifications where type='payment_due' and user_id='"+users[3]+"'")).length,0)
 console.log('Rotazione verificata')
 if (files.length < 8) process.exit()
 await run("update matches set starts_at=now()-interval '2 hours'")

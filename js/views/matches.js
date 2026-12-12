@@ -1,3 +1,4 @@
+import {overview} from './overview.js'
 import { remember } from '../offline.js'
 import { run } from './run.js'
 import { score } from './score.js'
@@ -24,9 +25,9 @@ const date = (
   opts = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' },
 ) => new Date(v).toLocaleString('it-IT', opts)
 const occupied = (p) => ['confirmed', 'needs_reconfirm'].includes(p.status)
-const open = (m) => m.status === 'scheduled' && Date.parse(m.starts_at) > Date.now()
+export const open = (m) => m.status === 'scheduled' && Date.parse(m.starts_at) > Date.now()
 export const tabs = {
-  iscritti: 'Iscritti',
+  riepilogo:'Riepilogo',iscritti:'Giocatori',
   squadre: 'Squadre',
   porta: 'Porta',
   risultato: 'Risultato',
@@ -37,11 +38,11 @@ export const sections = {
   risultato: score,
   porta: keeper,
   squadre: lineup,
-  iscritti: players,
+  riepilogo:overview,iscritti: players,
 }
 export async function home() {
   const list = await result(
-    db.from('matches').select('*,match_players(status)').eq('group_id', s.group.id).order('starts_at'),
+    db.from('matches').select('*,match_players(status,paid)').eq('group_id', s.group.id).order('starts_at'),
   )
   const next = list.filter(open),
     past = list.filter((m) => !open(m)).reverse()
@@ -146,8 +147,8 @@ export async function editor(id) {
     go('partita/' + id)
   })
 }
-export async function detail(id, section = 'iscritti') {
-  const m = await result(db.from('matches').select('*').eq('id', id).single())
+export async function detail(id, section = 'riepilogo') {
+  const m = await result(db.from('matches').select('*,goalkeeper_turns(turn_index)').eq('id', id).single())
   if (m.group_id !== s.group.id) {
     localStorage.active = m.group_id
     return s.render()
@@ -165,7 +166,7 @@ export async function detail(id, section = 'iscritti') {
     me = list.find((p) => p.user_id === s.user.id)
   const manager = s.admin || m.created_by === s.user.id
   $('main').innerHTML =
-    `<a href="#partite">← Partite</a><section class="card hero"><strong>${date(m.starts_at)} · ${m.duration_min} min</strong>
+    `<div class="split"><a href="#partite">Partite</a>${manager&&section==='riepilogo'?'<button id="share-match">Condividi</button>':''}</div><section class="card hero"><strong>${date(m.starts_at)} · ${m.duration_min} min</strong>
  <h1>${esc(m.field_name)}</h1><span>Calcio a ${m.format} · ${m.status === 'cancelled' ? 'Annullata' : open(m) ? 'Iscrizioni aperte' : 'Iscrizioni chiuse'}</span></section>
  <div class="tabs" aria-label="Sezioni della partita">${Object.entries(tabs)
    .map(
@@ -182,7 +183,7 @@ export async function detail(id, section = 'iscritti') {
     me,
     manager,
   })
-  if (!Object.hasOwn(sections, section) || section === 'iscritti') {
+  if (!Object.hasOwn(sections, section) || ['iscritti','riepilogo'].includes(section)) {
     let timer
     const refresh = () => {
       clearTimeout(timer)

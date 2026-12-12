@@ -1,5 +1,6 @@
 const VERSION = 'partita-v0.9.0'
 const shell = [
+  'js/views/overview.js',
   'icons/icon-maskable-512.png',
   'js/offline.js',
   'offline.html',
