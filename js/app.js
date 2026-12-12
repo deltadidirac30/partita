@@ -74,6 +74,7 @@ async function render() {
       'change',
     )
   }
+  $('main').className = ''
   task(watch)
   await views[page](id, section)
 }

@@ -1,5 +1,5 @@
 import { db, state as s, $, esc, options, on, result, rpc, toast } from '../core.js'
-import {teams} from '../core.js'
+import { teams, initials, segments, icon } from '../core.js'
 const presets = {
   5: ['1-2-1', '2-1-1', '2-2'],
   6: ['2-2-1', '1-3-1', '3-2'],
@@ -36,7 +36,7 @@ function balance(players, ratings) {
     order.forEach((p, j) => {
       const sign = j % 2 ? 1 : -1
       if (roleFor(p)) sums[roleFor(p)] += sign
-      sums.score += sign * Number(ratings[p.user_id||p.guest_id] ?? 0.5)
+      sums.score += sign * Number(ratings[p.user_id || p.guest_id] ?? 0.5)
     })
     const loss = Object.values(sums).reduce((a, v) => a + v * v, 0) + 4 * sums.POR ** 2
     if (loss < best) {
@@ -49,6 +49,7 @@ function balance(players, ratings) {
 function arrange(players, team, formation) {
   const rows = [1, ...formation.split('-').map(Number)]
   const rest = players.filter((p) => p.team === team)
+  const occupied = rows.filter((_, i) => rows.slice(0, i).reduce((a, b) => a + b, 0) < rest.length)
   rows.forEach((count, i) => {
     const role = i === 0 ? 'POR' : i === 1 ? 'DIF' : i === rows.length - 1 ? 'ATT' : 'CEN'
     for (let j = 0; j < count && rest.length; j++) {
@@ -56,37 +57,81 @@ function arrange(players, team, formation) {
       const fallback = rest.findIndex((p) => !roleFor(p))
       const [p] = rest.splice(idx >= 0 ? idx : fallback >= 0 ? fallback : 0, 1)
       p.role = role
-      p.x = (j + 0.5) / count
-      p.y = 0.08 + (i * 0.36) / (rows.length - 1)
+      p.x = (j + 0.5) / Math.min(count, rest.length + j + 1)
+      const ratio = i / Math.max(1, occupied.length - 1)
+      p.y = team === 'A' ? 0.13 + ratio * 0.315 : 0.065 + ratio * 0.335
       if (team === 'A') p.y = 1 - p.y
     }
   })
 }
-export const pitch = `<rect width="360" height="600" fill="#11714b"/><path stroke="#166844" stroke-width="60" d="M0 30H360M0 150H360M0 270H360M0 390H360M0 510H360"/>
- <g stroke="#c6f4ce" opacity=".8" fill="none" stroke-width="1.5">
- <path d="M9 10h342v580H9zM9 300h342M68 10v95h224V10M68 590v-95h224v95M126 10v40h108V10M126 590v-40h108v40"/>
- <circle cx="180" cy="300" r="52"/><circle cx="180" cy="300" r="3" fill="white"/></g>`
+const height = (m) => (m.format > 7 ? 780 : m.format > 5 ? 660 : 528)
+const clamp = (v, a, b) => Math.max(a, Math.min(v, b))
 function art(m, players) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 600" aria-label="Formazione sul campo">
- ${pitch}${players
-   .filter((p) => p.team)
+  const h = height(m)
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--pitch').trim()
+  const ctx = document.createElement('canvas').getContext('2d')
+  ctx.font = '600 12.5px Geist, sans-serif'
+  const dots = players
+    .filter((p) => p.team)
+    .map((p) => ({ ...p, cx: clamp(p.x * 360, 23, 337), cy: clamp(p.y * h, 24, h - 64) }))
+  const boxes = dots.map((p) => ({ x: p.cx - 21, y: p.cy - 21, w: 42, h: 42 }))
+  function label(p) {
+    const raw = Array.from(p.name.trim())
+    const name = raw.length > 14 ? raw.slice(0, 13).join('') + '…' : raw.join('')
+    const w = Math.max(p.guest_id ? 74 : 48, Math.ceil(ctx.measureText(name).width) + 16)
+    // Cerca il cartellino libero più vicino, senza cambiare la posizione salvata.
+    const choices = []
+    for (const dy of [0, 6, 12, 20, 30, 38, -62, -98]) {
+      for (const dx of [0, -6, 6, -14, 14, -24, 24, -36, 36, -48, 48]) {
+        const x = clamp(p.cx - w / 2 + dx, 3, 357 - w),
+          y = p.cy + 23 + dy
+        if (y < 2 || y + 36 > h - 2) continue
+        const overlap = boxes.reduce(
+          (sum, b) =>
+            sum +
+            Math.max(0, Math.min(x + w, b.x + b.w) - Math.max(x, b.x) + 2) *
+              Math.max(0, Math.min(y + 36, b.y + b.h) - Math.max(y, b.y) + 2),
+          0,
+        )
+        choices.push({ x, y, w, h: 36, loss: overlap * 50 + Math.abs(dx) + Math.abs(dy) })
+      }
+    }
+    const best = choices.sort((a, b) => a.loss - b.loss)[0]
+    boxes.push(best)
+    const x = best.x - p.cx,
+      y = best.y - p.cy
+    return `<rect x="${x}" y="${y}" width="${w}" height="36" rx="7" fill="#fff" fill-opacity=".95"/>
+ <text x="${x + w / 2}" y="${y + 15}" fill="#141614" font-size="12.5" font-weight="600">${esc(name)}</text>
+ <text x="${x + w / 2}" y="${y + 28}" fill="#626761" font-size="10" font-family="Mono, monospace" font-weight="500">${esc(p.role)}${p.guest_id ? ' · EST.' : ''}</text>`
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${h}" aria-label="Formazione sul campo" font-family="Geist, sans-serif" text-anchor="middle">
+ <rect width="360" height="${h}" rx="18" fill="${color}"/>
+ ${[0, 2, 4, 6].map((i) => `<rect y="${(h / 8) * i}" width="360" height="${h / 8}" fill="white" opacity=".035"/>`).join('')}
+ <g stroke="white" opacity=".55" fill="none" stroke-width="1.4">
+ <rect x="14" y="14" width="332" height="${h - 28}" rx="3"/><path d="M14 ${h / 2}h332M110 14v54h140V14M110 ${h - 14}v-54h140v54"/>
+ <circle cx="180" cy="${h / 2}" r="42"/></g>
+ ${dots
    .map(
-     (p) => `<g data-player="${p.id}" transform="translate(${p.x * 360} ${p.y * 600})">
- <circle r="17" stroke="white" stroke-width="1.5" fill="${p.team==='A'?'#f6f6f2':'#161816'}"/>
- <g fill="white" font-family="sans-serif" font-weight="bold" text-anchor="middle" stroke="#09261e" stroke-width="3" paint-order="stroke">
- <text y="5" font-size="13">${esc(p.name.slice(0, 2).toUpperCase())}</text>
- <text y="29" font-size="11">${esc(p.name.slice(0, 10))}</text><text y="40" font-size="9">${esc(p.role)}</text></g></g>`,
+     (
+       p,
+     ) => `<g data-player="${p.id}" transform="translate(${p.cx} ${p.cy})"><title>${esc(p.name)} · ${teams[p.team]}</title><g>
+ <circle r="21" cy="2" fill="#000" opacity=".14"/>
+ <circle r="20" stroke="#fff" stroke-opacity=".5" stroke-width="1.5" fill="${p.team === 'A' ? '#f6f6f2' : '#161816'}"/>
+ ${p.guest_id ? `<circle r="16.5" stroke="${p.team === 'A' ? '#141614' : '#fff'}" stroke-dasharray="3 2" fill="none"/>` : ''}
+ <text y="5" font-weight="600" font-size="14" fill="${p.team === 'A' ? '#141614' : '#fff'}">${esc(initials(p.name))}</text>
+ ${label(p)}</g></g>`,
    )
    .join('')}</svg>`
 }
-async function share(svg) {
+
+async function share(svg, h) {
   const img = new Image()
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
   await img.decode()
   const canvas = document.createElement('canvas')
   canvas.width = 1080
-  canvas.height = 1800
-  canvas.getContext('2d').drawImage(img, 0, 0, 1080, 1800)
+  canvas.height = h * 3
+  canvas.getContext('2d').drawImage(img, 0, 0, 1080, h * 3)
   const file = new File([await new Promise((resolve) => canvas.toBlob(resolve))], 'formazione.png', {
     type: 'image/png',
   })
@@ -127,53 +172,52 @@ export async function lineup({ m, confirmed, manager }) {
     balance(players, ratings)
     reset()
   }
-  function draw() {
+  function draw(landed) {
+    const labels = sides.map((t) => formations[t]).join(' · ')
+    $('#modules').textContent = labels
     $('#panel').innerHTML =
-      `<div class="row">${sides.map((t) => `<label class="grow">${teams[t]}<select data-side="${t}" ${can ? '' : 'disabled'}>${options(Object.fromEntries(presets[m.format].map((v) => [v, v])), formations[t])}</select></label>`).join('')}</div>
- ${can ? '<button id="auto">Bilancia automaticamente</button><small>Trascina per spostare. Attraversa la metà campo per cambiare squadra. Salva per avvisare il gruppo e azzerare i turni.</small>' : ''}
+      `<div class="legend split">${sides.map((t) => `<span class="team"><i class="dot ${t}"></i>${teams[t]}</span>`).join('')}</div>
  <div class="pitch ${can ? 'editable' : ''}">${art(m, players)}</div>
- ${can ? '<button id="lineup" class="primary">Salva e avvisa</button>' : ''}
- <button id="share">Condividi formazione</button>
- ${players
-   .map(
-     (p) =>
-       `<div class="row"><strong class="grow">${esc(p.name)}</strong>${
-         can
-           ? `<select class="side" aria-label="Squadra di ${esc(p.name)}" data-team="${p.id}">${options(teams, p.team)}</select>
- <select class="grow" aria-label="Ruolo di ${esc(p.name)}" data-role="${p.id}">${options(roleNames, p.role)}</select>`
-           : esc(teams[p.team] || 'Da assegnare') + ' ' + esc(p.role)
-       }</div>`,
+ ${can ? '<div class="row"><button id="auto" class="grow">Bilancia</button><button id="lineup" class="primary grow">Salva e avvisa</button></div>' : ''}
+ <button id="share">${icon('share', 18)} Condividi formazione</button>
+ ${
+   can
+     ? `<section class="card"><h2>Moduli</h2>${sides.map((t) => `<div class="mono">${teams[t]}${segments('formation-' + t, presets[m.format], formations[t], teams[t])}</div>`).join('')}
+ <small>Trascina un giocatore oltre metà campo per cambiare squadra. Il salvataggio azzera i turni in porta.</small></section>`
+     : ''
+ }
+ <section class="card block">${players
+   .map((p) =>
+     can
+       ? `<details><summary class="line"><span class="team"><i class="dot ${p.team}"></i>${esc(p.name)}</span><span class="mono">${esc(p.role)}</span></summary>
+ <div class="picker">${segments('team-' + p.id, teams, p.team, 'Squadra di ' + p.name)}
+ ${segments('role-' + p.id, Object.keys(roleNames), p.role, 'Ruolo di ' + p.name)}</div></details>`
+       : `<div class="line split">${esc(p.name)}<span>${teams[p.team] || 'Da assegnare'} · ${esc(p.role)}</span></div>`,
    )
-   .join('')}`
-    on('#share', () => share(art(m, players)))
+   .join('')}</section>`
+    on('#share', () => share(art(m, players), height(m)))
     if (!can) return
+    if (landed) document.querySelector(`[data-player="${landed}"]`)?.classList.add('landed')
     on(
-      '[data-side]',
+      '#panel input[type=radio]',
       (el) => {
-        formations[el.dataset.side] = el.value
-        reset()
+        const [key, ...tail] = el.name.split('-')
+        const target = tail.join('-')
+        const p = players.find((p) => p.id === target)
+        if (key === 'formation') {
+          formations[target] = el.value
+          arrange(players, target, el.value)
+        }
+        if (key === 'role') p.role = el.value
+        if (key === 'team') {
+          swap(p, el.value)
+          reset()
+        }
         draw()
       },
       'change',
     )
-    on(
-      '[data-role]',
-      (el) => {
-        players.find((p) => p.id === el.dataset.role).role = el.value
-        draw()
-      },
-      'change',
-    )
-    on(
-      '[data-team]',
-      (el) => {
-        const p = players.find((p) => p.id === el.dataset.team)
-        swap(p, el.value)
-        reset()
-        draw()
-      },
-      'change',
-    )
+
     on('#auto', () => {
       balance(players, ratings)
       reset()
@@ -205,16 +249,19 @@ export async function lineup({ m, confirmed, manager }) {
       if (!g) return
       const p = players.find((p) => p.id === g.dataset.player)
       svg.setPointerCapture(e.pointerId)
+      svg.append(g)
+      g.classList.add('dragging')
+      const h = height(m)
       svg.onpointermove = (ev) => {
         const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse())
         p.x = Math.max(0.08, Math.min(0.92, pt.x / 360))
-        p.y = Math.max(0.04, Math.min(0.92, pt.y / 600))
-        g.setAttribute('transform', `translate(${360 * p.x} ${600 * p.y})`)
+        p.y = clamp(pt.y, 24, h - 64) / h
+        g.setAttribute('transform', `translate(${360 * p.x} ${h * p.y})`)
       }
       svg.onpointerup = svg.onpointercancel = () => {
         const side = p.y > 0.5 ? 'A' : 'B'
         if (p.team !== side) swap(p, side)
-        draw()
+        draw(p.id)
       }
     }
   }

@@ -1,6 +1,6 @@
-import { db, state as s, $, result, rpc, toast, on, task, SUPABASE_URL } from './core.js'
+import { db, icon, state as s, $, result, rpc, toast, on, task, SUPABASE_URL } from './core.js'
 const types = {
-  payment_due:'Solleciti della quota',
+  payment_due: 'Solleciti della quota',
   keeper_draw: 'Sorteggio dei portieri',
   match_created: 'Nuove partite',
   match_changed: 'Modifiche e riconferme',
@@ -20,7 +20,7 @@ let prompt
 function banner(text, label, action) {
   const el = document.createElement('aside')
   el.className = 'banner row'
-  el.innerHTML = `<span>${text}</span><button>${label}</button><button aria-label="Chiudi">×</button>`
+  el.innerHTML = `<span>${text}</span><button>${label}</button><button aria-label="Chiudi">${icon('x', 16)}</button>`
   el.querySelector('button').onclick = () => {
     task(action)
     el.remove()

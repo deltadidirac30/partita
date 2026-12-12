@@ -1,10 +1,8 @@
-import {teams} from '../core.js'
+import { teams, icon, segments } from '../core.js'
 import { db, state as s, $, esc, field, options, submit, on, result, rpc, toast } from '../core.js'
 export async function score({ m, manager, confirmed }) {
   const can =
-    manager &&
-    m.status !== 'cancelled' &&
-    Date.now() >= Date.parse(m.starts_at) + m.duration_min * 60000
+    manager && m.status !== 'cancelled' && Date.now() >= Date.parse(m.starts_at) + m.duration_min * 60000
   const events = await result(db.from('match_events').select('*').eq('match_id', m.id).order('minute'))
   const names = Object.fromEntries(
     confirmed
@@ -27,14 +25,15 @@ export async function score({ m, manager, confirmed }) {
       m['score_' + t.toLowerCase()] ?? 0,
       'required min="0" max="999"',
     )
-  $('#panel').innerHTML = `<section class="card"><h2>Chiari · Scuri</h2>
+  $('#panel').innerHTML =
+    `<section class="card"><h2><span class="team"><i class="dot A"></i>Chiari · Scuri<i class="dot B"></i></span></h2>
  <strong class="big">${m.score_a ?? '–'} : ${m.score_b ?? '–'}</strong>
  ${events.map((e) => `<p>${e.minute}′ · ${esc(names[e.scorer_id])} ${e.type === 'own_goal' ? '(autogol)' : ''} ${e.assist_id ? ' · Assist ' + esc(names[e.assist_id]) : ''}</p>`).join('')}</section>
  ${
    can
      ? `<form id="score"><div class="row">${number('A')}${number('B')}</div>
  <div id="events" class="stack">${events.map(goal).join('')}</div>
- ${Object.keys(names).length ? '<button type="button" id="add">+ Aggiungi gol</button>' : '<small>Per indicare i marcatori servono le squadre.</small>'}
+ ${Object.keys(names).length ? `<button type="button" id="add">${icon('plus', 18)} Aggiungi gol</button>` : '<small>Per indicare i marcatori servono le squadre.</small>'}
  <button class="primary">Salva risultato</button></form>`
      : '<small>Gli organizzatori e gli admin possono inserire il risultato dopo la fine della partita.</small>'
  }`
@@ -67,30 +66,32 @@ export async function statistics(season = null) {
     `<h1>Statistiche</h1><label>Stagione<select id="season">${options(seasons, season ?? '')}</select></label>
  <div class="tabs"><button class="active" data-rank="goals">Gol</button><button data-rank="assists">Assist</button><button data-rank="wins">% Vittorie</button></div>
  <section id="ranking" class="stack"></section>
- <h2>Premi del gruppo</h2><div class="badges">${data.badges?.map((b) => `<article class="card"><small>★ ${esc(b.label)}</small><strong>${esc(b.nickname)}</strong><h2>${esc(b.value)}</h2></article>`).join('') || 'Ancora nessun premio.'}</div>
+ <h2>Premi del gruppo</h2><div class="badges">${data.badges?.map((b) => `<article class="card"><small>${icon('trophy', 15)} ${esc(b.label)}</small><strong>${esc(b.nickname)}</strong><h2>${esc(b.value)}</h2></article>`).join('') || 'Ancora nessun premio.'}</div>
  <h2>Storico</h2><p>Serie migliori · Chiari ${data.streaks?.A || 0} · Scuri ${data.streaks?.B || 0}</p>
  ${data.history?.map((h) => `<a href="#partita/${h.id}/risultato" class="card fixture"><small>${new Date(h.date).toLocaleDateString('it-IT')}</small>${esc(h.name)}<b class="big">${h.a} – ${h.b}</b></a>`).join('') || '<p>Nessun risultato registrato.</p>'}`
   function rank(key) {
     const sorted =
       key === 'goals' ? people : (data[key] || []).map((id) => people.find((p) => p.user_id === id))
     $('#ranking').innerHTML =
-      (key === 'wins' ? '<small>Minimo tre presenze</small>' : '') +
-      sections(sorted,key)
+      (key === 'wins' ? '<small>Minimo tre presenze</small>' : '') + sections(sorted, key)
   }
-  function sections(sorted,key){
-   const render=(list)=>(list
-        .map(
-          (p, i) => `<details class="card">
+  function sections(sorted, key) {
+    const render = (list) =>
+      list.length
+        ? `<div class="card block">${list
+            .map(
+              (p, i) => `<details class="inset">
  <summary>${i + 1}. ${esc(p.nickname)} · ${key === 'wins' ? p.rate + '%' : p[key]}</summary>
  <p>${p.played} presenze · ${p.keeper} in porta</p>
  <p>${p.wins} vittorie · ${p.draws} pareggi · ${p.losses} sconfitte · ${p.rate ?? '–'}%</p>
  <p>${p.goals} gol · ${p.assists} assist · ${p.average} gol a partita</p>
  ${p.km != null ? `<p>${p.km} km · Media ${p.avg_km} km</p>` : ''}</details>`,
-        )
-        .join('') || '<p>Classifica ancora vuota.</p>')
-   const members=sorted.filter(p=>!p.external)
-   const guests=sorted.filter(p=>p.external)
-   return render(members)+(guests.length?'<h2>Esterni</h2>'+render(guests):'')
+            )
+            .join('')}</div>`
+        : '<p>Classifica ancora vuota.</p>'
+    const members = sorted.filter((p) => !p.external)
+    const guests = sorted.filter((p) => p.external)
+    return render(members) + (guests.length ? '<h2>Esterni</h2>' + render(guests) : '')
   }
   rank('goals')
   on('[data-rank]', (el) => {

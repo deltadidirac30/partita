@@ -36,10 +36,10 @@ export async function alerts() {
     list
       .map(
         (n) => `<article class="card">
- <small>${n.read_at ? '' : '● Nuova · '}${new Date(n.created_at).toLocaleString('it-IT')}</small>
+ <small>${n.read_at ? '' : 'Nuova · '}${new Date(n.created_at).toLocaleString('it-IT')}</small>
  <a href="#partita/${n.match_id}">${esc(n.payload.body)}</a>
  ${n.payload.old_starts_at ? `<small>Prima · ${new Date(n.payload.old_starts_at).toLocaleString('it-IT')} · ${esc(n.payload.old_field)}</small>` : ''}
- ${n.payload.payment?.startsWith('https://') ? `<a href="${esc(n.payload.payment)}" rel="noopener noreferrer" target="_blank">Paga la quota ↗</a>` : ''}</article>`,
+ ${n.payload.payment?.startsWith('https://') ? `<a href="${esc(n.payload.payment)}" rel="noopener noreferrer" target="_blank">Paga la quota</a>` : ''}</article>`,
       )
       .join('') || '<p>Nessun avviso.</p>'
   }`

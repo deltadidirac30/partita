@@ -3,7 +3,7 @@ import { mapAt } from './matches.js'
 import { readTrack, geometry, summarize } from '../activity.js'
 function heatmap(canvas, points) {
   const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#096546'
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--pitch').trim()
   ctx.fillRect(0, 0, 360, 600)
   ctx.strokeStyle = '#c8ecd6'
   ctx.lineWidth = 2

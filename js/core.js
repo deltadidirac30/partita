@@ -1,3 +1,4 @@
+import icons from '../vendor/icons.js'
 export const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SITE_URL } = window.PARTITA_CONFIG
 export const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true },
@@ -22,7 +23,7 @@ export function toast(message) {
   t.hidden = false
   t.textContent = message
   clearTimeout(timer)
-  timer = setTimeout(() => (t.hidden = true), 4500)
+  timer = setTimeout(() => (t.hidden = true), 3000)
 }
 export async function task(fn, button) {
   if (button) button.disabled = true
@@ -63,8 +64,19 @@ export const options = (values, current) =>
     .join('')
 export const field = (label, name, type = 'text', value = '', attrs = 'required') =>
   `<label>${label}<input type="${type}" name="${name}" value="${esc(value)}" ${attrs}></label>`
-export const avatar = (p) =>
-  `<span class="avatar">${esc(p?.avatar || p?.nickname?.slice(0, 2).toUpperCase() || '?')}</span>`
+export function initials(name) {
+  const parts = (String(name || '').trim() || '?').split(/\s+/)
+  return (parts.length > 1 ? parts[0][0] + parts.at(-1)[0] : parts[0].slice(0, 2)).toUpperCase()
+}
+// Mantieni i valori dei profili già salvati e disegna solo icone locali.
+const pictures = new Map(
+  [9917, 128058, 129409, 129418, 128047].map((code, i) => [
+    String.fromCodePoint(code),
+    ['volleyball', 'dog', 'crown', 'paw-print', 'cat'][i],
+  ]),
+)
+export const avatar = (p, guest = false) =>
+  `<span class="avatar ${guest ? 'external' : ''}">${pictures.has(p?.avatar) ? icon(pictures.get(p.avatar), 18) : esc(initials(p?.nickname))}</span>`
 export const brand =
   '<a class="brand" href="#partite"><img src="icons/mark.svg" alt=""><span>Partita</span></a>'
 export const go = (hash) => {
@@ -78,20 +90,18 @@ export const roles = {
   centrocampista: 'Centrocampista',
   attaccante: 'Attaccante',
 }
-export const paths = {
-  partite: 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15h2m4 0h2',
-  gruppo:
-    'M15 21v-3a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v3M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3 3 0 0 1 0 6M18 14q4 1 4 7',
-  statistiche: 'M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z',
-  profilo: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
-  bell: 'M4 17h16l-2-4V9a6 6 0 1 0-12 0v4zM10 20q2 3 4 0',
+const symbols = {
+  partite: 'calendar-days',
+  gruppo: 'users',
+  statistiche: 'chart-column',
+  profilo: 'user-round',
+  next: 'chevron-right',
+  dice: 'dice-3',
 }
-export const icon = (k) =>
-  `<svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
-export function segments(name,values,selected,label){
- const pairs=Array.isArray(values)?values.map(v=>[v,v]):Object.entries(values)
- return `<div class="segments" role="radiogroup" aria-label="${esc(label)}">${pairs.map(([v,text])=>`<label><input type="radio" name="${esc(name)}" value="${esc(v)}" ${v==selected?'checked':''}><span>${esc(text)}</span></label>`).join('')}</div>`
+export const icon = (name, size = 21) =>
+  `<svg width="${size}" height="${size}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[symbols[name] || name] || ''}</svg>`
+export function segments(name, values, selected, label) {
+  const pairs = Array.isArray(values) ? values.map((v) => [v, v]) : Object.entries(values)
+  return `<div class="segments" role="radiogroup" aria-label="${esc(label)}">${pairs.map(([v, text]) => `<label><input type="radio" name="${esc(name)}" value="${esc(v)}" ${v == selected ? 'checked' : ''}><span>${esc(text)}</span></label>`).join('')}</div>`
 }
-paths.dice='M6 3H18Q21 3 21 6V18Q21 21 18 21H6Q3 21 3 18V6Q3 3 6 3M8 8h.1M12 12h.1M16 16h.1'
-
-export const teams={A:'Chiari',B:'Scuri'}
+export const teams = { A: 'Chiari', B: 'Scuri' }
