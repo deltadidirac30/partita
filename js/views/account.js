@@ -1,6 +1,7 @@
+import {linkPanel} from './guests.js'
 import { preferences } from '../pwa.js'
 import {
-  db,
+  db,task,
   state as s,
   $,
   esc,
@@ -122,8 +123,9 @@ export function groups() {
  <button class="danger" data-op="remove" data-id="${s.user.id}">Esci dal gruppo</button></section>`
       : '<p>Crea il primo gruppo o usa un invito degli amici.</p>'
   }
- <form id="new" class="card">${field('Nome del nuovo gruppo', 'name', 'text', '', 'required minlength="2" maxlength="60"')}<button class="primary">Crea gruppo</button></form>
+ <div id="links"></div><form id="new" class="card">${field('Nome del nuovo gruppo', 'name', 'text', '', 'required minlength="2" maxlength="60"')}<button class="primary">Crea gruppo</button></form>
  <form id="join" class="card">${field('Codice invito', 'code')}<button>Entra nel gruppo</button></form>`
+  if(s.admin)task(linkPanel)
   on('#copy', async () => {
     await navigator.clipboard.writeText(SITE_URL + '?invito=' + g.invite_code)
     toast('Link copiato')

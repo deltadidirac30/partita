@@ -99,8 +99,10 @@ console.log('Promemoria e preferenze verificati')
 if (files.length < 6) process.exit()
 await join(3)
 await join(4)
+const entries=await run("select id,user_id from match_players where match_id='"+m+"'")
+const player=i=>entries.find(p=>p.user_id===users[i]).id
 const lineup = [0, 3, 11, 4].map((i, j) => ({
-  id: users[i],
+  id: player(i),
   team: j < 2 ? 'A' : 'B',
   x: 0.4,
   y: 0.6,
@@ -114,7 +116,7 @@ assert.equal((await run('select * from match_lineups')).length, 2)
 console.log('Formazione verificata')
 if (files.length < 7) process.exit()
 const generate = (idx,actor=0) => {
- const order={A:[0,idx,0,idx,0,idx].map(i=>users[i]),B:[11,4,11,4,11,4].map(i=>users[i])}
+ const order={A:[0,idx,0,idx,0,idx].map(player),B:[11,4,11,4,11,4].map(player)}
  return as(actor, `select generate_goalkeeper_turns('${m}',10,'${JSON.stringify(order)}',false)`)
 }
 await assert.rejects(generate(0))
@@ -122,10 +124,10 @@ await assert.rejects(generate(3,3))
 await generate(3)
 assert.equal((await run('select * from goalkeeper_turns')).length, 12)
 assert.equal((await run("select * from notifications where type='keeper_draw'")).length,4)
-const organize=(i,action,player=users[3],value=true)=>as(i,`select organize('${m}','${action}','${player}',${value}) n`)
+const organize=(i,action,target=player(3),value=true)=>as(i,`select organize('${m}','${action}','${target}',${value}) n`)
 await assert.rejects(organize(3,'book'))
 await organize(0,'book')
-await assert.rejects(organize(3,'paid',users[0]))
+await assert.rejects(organize(3,'paid',player(0)))
 await organize(0,'paid')
 assert.equal((await organize(0,'remind')).n,3)
 assert.equal((await run("select * from notifications where type='payment_due' and user_id='"+users[3]+"'")).length,0)
@@ -134,12 +136,13 @@ if (files.length < 8) process.exit()
 await run("update matches set starts_at=now()-interval '2 hours'")
 await run("update match_players set status='confirmed' where status='needs_reconfirm'")
 const goals = [
-  { scorer_id: users[0], assist_id: users[3], type: 'goal', minute: 3 },
-  { scorer_id: users[11], type: 'own_goal', minute: 32 },
+  { scorer_id: player(0), assist_id: player(3), type: 'goal', minute: 3 },
+  { scorer_id: player(11), type: 'own_goal', minute: 32 },
 ]
 const saveScore = (i) => as(i, `select record_result('${m}',2,0,'${JSON.stringify(goals)}',0)`)
 await assert.rejects(saveScore(13))
-await saveScore(3)
+await assert.rejects(saveScore(3))
+await saveScore(0)
 await assert.rejects(saveScore(0))
 const stats = async (i) => (await as(i, `select statistics('${g}',null) data`)).data
 assert.equal((await stats(13)).players, null)
@@ -174,4 +177,37 @@ if (files.length >= 10) {
   assert.equal(await as(5, 'select * from matches'), undefined)
   console.log('Limite condiviso e permessi verificati')
 }
+const game=(await as(0,`select create_match('${g}','${f}',now()+interval '2 days','{"format":5,"duration":60,"price":8}') id`)).id
+const add=(i,name)=>as(i,`select add_guest_to_match('${game}',null,'${name}',null) s`)
+await assert.rejects(add(1,'Vietato'))
+await assert.rejects(add(13,'Estraneo'))
+for(const i of [0,1,2,3,4,6,7,8,9])await as(i,`select join_match('${game}')`)
+assert.equal((await add(3,'Gianni')).s,'confirmed')
+assert.equal((await add(0,'Giorgio')).s,'waitlist')
+await as(1,`select leave_match('${game}')`)
+const roster=await run(`select * from match_players where match_id='${game}' and status='confirmed' order by guest_id nulls first`)
+assert.equal(roster.length,10)
+assert.equal(roster.filter(p=>p.guest_id).length,2)
+const guest=roster[9]
+await assert.rejects(as(1,`select remove_guest('${game}','${guest.guest_id}')`))
+await as(0,`select organize('${game}','paid','${guest.id}',true)`)
+assert.equal((await as(0,`select organize('${game}','remind',null,true) n`)).n,8)
+const formation=roster.map((p,j)=>({id:p.id,team:j<5?'A':'B',role:'DIF',x:.5,y:.5}))
+await as(3,`select set_lineup('${game}','{"A":"2-2","B":"2-2"}','${JSON.stringify(formation)}')`)
+const order=Object.fromEntries(['A','B'].map(team=>{const ids=formation.filter(p=>p.team===team).map(p=>p.id);return [team,[...ids,ids[0]]]}))
+await as(0,`select generate_goalkeeper_turns('${game}',10,'${JSON.stringify(order)}',false)`)
+assert.equal((await run(`select * from goalkeeper_turns where player_id='${guest.id}'`)).length,1)
+assert.equal((await run(`select * from notifications where type='keeper_draw' and match_id='${game}'`)).length,8)
+await run(`update matches set starts_at=now()-interval '2 hours' where id='${game}'`)
+await run(`update match_players set status='confirmed' where match_id='${game}' and status='needs_reconfirm'`)
+const goal={scorer_id:guest.id,assist_id:roster[8].id,type:'goal',minute:15}
+await as(3,`select record_result('${game}',0,1,'${JSON.stringify([goal])}',0)`)
+assert.equal((await stats(0)).players.filter(p=>p.external).length,2)
+const link=(i,j)=>as(i,`select link_guest('${g}','${guest.guest_id}','${users[j]}')`)
+await assert.rejects(link(1,10))
+await assert.rejects(link(0,0))
+await link(0,10)
+const linked=(await stats(0)).players.find(p=>p.user_id===users[10])
+assert.deepEqual([linked.goals,linked.played,linked.keeper,linked.external],[1,1,1,false])
+console.log('Esterni, capienza, rotazione, permessi, collegamento e statistiche verificati')
 await db.close()

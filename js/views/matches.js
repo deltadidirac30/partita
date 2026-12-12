@@ -1,4 +1,5 @@
-import {overview} from './overview.js'
+import {guestActions,guestButton,invitation} from './guests.js'
+import {overview,personRow} from './overview.js'
 import { remember } from '../offline.js'
 import { run } from './run.js'
 import { score } from './score.js'
@@ -49,7 +50,7 @@ export async function home() {
   remember(next)
   const item = (m, i) => `<a class="card fixture ${!i && open(m) ? 'hero' : ''}" href="#partita/${m.id}">
  <span>${m.status === 'cancelled' ? 'Annullata' : date(m.starts_at)} · Calcio a ${m.format}</span>
- <h2>${esc(m.field_name)}</h2><b class="big">${m.status === 'played' ? m.score_a + ' – ' + m.score_b : m.match_players.filter(occupied).length + '/' + m.capacity + ' posti'}</b></a>`
+ <h2>${esc(m.field_name)}</h2><b class="big">${m.status === 'played' ? m.score_a + ' – ' + m.score_b : m.match_players.filter(occupied).length + '/' + m.capacity + ' posti'}</b>${!i&&open(m)?`<small>${m.match_players.filter(p=>occupied(p)&&p.paid).length} pagati · campo ${m.field_booked?'prenotato':'da prenotare'}</small>`:''}</a>`
   $('main').innerHTML =
     `<div class="split"><h1>Partite</h1><a class="btn primary" href="#nuova">+ Nuova partita</a></div>
  ${next.map(item).join('') || '<section class="card"><h2>Si gioca?</h2><p>Non ci sono partite in programma. Crea la prossima e avvisa il gruppo.</p></section>'}
@@ -156,11 +157,12 @@ export async function detail(id, section = 'riepilogo') {
   const list = await result(
     db
       .from('match_players')
-      .select('*,profiles(*)')
+      .select('*,profiles!match_players_user_id_fkey(*),guests(name)')
       .eq('match_id', id)
       .order('waitlist_since')
-      .order('user_id'),
+      .order('id'),
   )
+  for(const p of list)if(p.guest_id)p.profiles={nickname:p.guests?.name||'Esterno'}
   const confirmed = list.filter(occupied),
     waiting = list.filter((p) => p.status === 'waitlist'),
     me = list.find((p) => p.user_id === s.user.id)
@@ -225,17 +227,20 @@ export async function answer(m, action) {
   await s.render()
 }
 async function players({ m, confirmed, waiting, me, manager }) {
-  const row = (
-    p,
-  ) => `<div class="row">${avatar(p.profiles)}<span class="grow">${esc(p.profiles?.nickname)}${p.status === 'needs_reconfirm' ? '<br><small>Da riconfermare</small>' : ''}</span>
- ${p.paid ? (manager && p.user_id !== s.user.id ? `<button data-verify="${p.user_id}">${p.verified ? 'Verificato ✓' : 'Verifica quota'}</button>` : p.verified ? 'Verificato ✓' : 'Pagato ✓') : ''}</div>`
+  const row=p=>{
+ const manageGuest=manager&&open(m)&&p.guest_id
+ const needs=p.status==='needs_reconfirm'
+ const claim=needs||(p.status==='waitlist'&&confirmed.length<m.capacity)
+ const action=manageGuest?`<div class="stack">${claim?`<button data-accept="${p.guest_id}">Conferma</button>`:''}<button aria-label="Rimuovi ${esc(p.profiles.nickname)}" class="danger" data-remove="${p.guest_id}">Rimuovi</button></div>`:p.paid?'<span class="pill good">Pagato</span>':''
+ return personRow(p,[invitation(p),needs?'Da riconfermare':''].filter(Boolean).join(' · '),action)
+ }
   $('#panel').innerHTML =
     `<div id="changes" class="stack"></div><section class="card"><div class="big">${confirmed.length}/${m.capacity} posti</div>
  <progress aria-label="Posti occupati" value="${confirmed.length}" max="${m.capacity}"></progress>
  ${me?.status === 'waitlist' ? `<strong>Sei ${waiting.indexOf(me) + 1}° in lista d’attesa</strong>` : ''}
  ${open(m) && me?.status !== 'needs_reconfirm' ? `<div class="row"><button id="yes" class="primary grow">Ci sono${me?.status === 'confirmed' ? ' ✓' : ''}</button><button id="no" class="grow">Non ci sono${me?.status === 'declined' ? ' ✓' : ''}</button></div>` : ''}
  ${confirmed.map(row).join('')}${waiting.length ? '<h2>Lista d’attesa</h2>' + waiting.map(row).join('') : ''}</section>
- <section class="card"><h2>Info partita</h2><span>Chiari vs Scuri</span>
+ ${manager&&open(m)?guestButton:""}<section class="card"><h2>Info partita</h2><span>Chiari vs Scuri</span>
  ${m.notes ? '<p class="notes">' + esc(m.notes) + '</p>' : ''}
  ${m.price_per_person != null ? `<strong>Quota ${Number(m.price_per_person).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}</strong>` : ''}
  ${m.payment_url?.startsWith('https://') ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(m.payment_url)}">Paga la quota ↗</a>` : ''}
@@ -247,6 +252,7 @@ async function players({ m, confirmed, waiting, me, manager }) {
     L.marker([m.field_lat, m.field_lng]).addTo(map)
     s.cleanup = () => map.remove()
   }
+  if(manager&&open(m))guestActions(m,[...confirmed,...waiting])
   on('#yes', () => answer(m, 'join_match'))
   on('#no', () => answer(m, 'leave_match'))
   const pay = async (user, paid) => {
@@ -255,7 +261,4 @@ async function players({ m, confirmed, waiting, me, manager }) {
   }
   await controls(m, me, manager, open(m))
   on('#paid', (el) => pay(s.user.id, el.checked), 'change')
-  on('[data-verify]', (b) =>
-    pay(b.dataset.verify, !confirmed.find((p) => p.user_id === b.dataset.verify).verified),
-  )
 }

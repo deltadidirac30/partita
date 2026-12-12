@@ -36,7 +36,7 @@ function balance(players, ratings) {
     order.forEach((p, j) => {
       const sign = j % 2 ? 1 : -1
       if (roleFor(p)) sums[roleFor(p)] += sign
-      sums.score += sign * Number(ratings[p.id] ?? 0.5)
+      sums.score += sign * Number(ratings[p.user_id||p.guest_id] ?? 0.5)
     })
     const loss = Object.values(sums).reduce((a, v) => a + v * v, 0) + 4 * sums.POR ** 2
     if (loss < best) {
@@ -111,7 +111,7 @@ export async function lineup({ m, confirmed, manager }) {
   )
   const players = confirmed.map((p) => ({
     ...p,
-    id: p.user_id,
+    id: p.id,
     name: p.profiles?.nickname || 'Ex membro',
     role: p.pitch_role,
     x: p.pitch_x,

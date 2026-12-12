@@ -1,11 +1,12 @@
+import {invitation,guestActions,guestButton} from './guests.js'
 import {$,state as s,esc,on,avatar,icon,rpc,toast,SITE_URL} from '../core.js'
 import {controls} from './alerts.js'
-import {open,answer} from './matches.js'
+import {open} from './matches.js'
 
 export const money=n=>Number(n||0).toLocaleString('it-IT',{maximumFractionDigits:2})+' €'
 export const person=p=>p.profiles?.nickname||'Ex membro'
 export function personRow(p,subtitle='',action=''){
- return `<div class="person row">${avatar(p.profiles)}<div class="grow">${esc(person(p))}${subtitle?`<small>${esc(subtitle)}</small>`:''}</div>${action}</div>`
+ return `<div class="person row">${avatar(p.profiles,p.guest_id)}<div class="grow">${esc(person(p))}${subtitle?`<small>${esc(subtitle)}</small>`:''}</div>${action}</div>`
 }
 export function ready(players){
  return players.every(p=>p.team&&p.status==='confirmed')&&['A','B'].every(t=>players.some(p=>p.team===t))
@@ -17,10 +18,10 @@ export async function overview({m,confirmed,waiting,manager,me}){
  const missing=confirmed.filter(p=>p.status==='needs_reconfirm').length
  const cost=!!(quota||m.payment_url)
  const bar=percent=>100*percent/m.capacity+'%'
- const action=(a,p,value,text)=>`<button data-action="${a}" data-player="${p.user_id}" data-value="${value}">${text}</button>`
+ const action=(a,p,value,text)=>`<button data-action="${a}" data-player="${p.id}" data-value="${value}">${text}</button>`
  function payment(p){
  const badge=`<span class="pill ${p.paid?'good':'warn'}">${p.paid?p.verified?'Verificato':'Pagato':quota?money(quota):'Da pagare'}</span>`
- const row=personRow(p,'',badge)
+ const row=personRow(p,invitation(p),badge)
  if(!can)return row
  return `<details><summary>${row}</summary><div class="row wrap inset">
  ${action('paid',p,!p.paid,p.paid?'Segna da pagare':'Segna pagato')}
@@ -38,7 +39,7 @@ export async function overview({m,confirmed,waiting,manager,me}){
  ${quota?`<div class="split line"><div>Incassati<small>${money(paid.length*quota)} su ${money(n*quota)}</small></div><span class="pill ${due.length?'warn':'good'}">${due.length?money(due.length*quota)+' da incassare':'Al completo'}</span></div>`:''}</section>
  ${open(m)&&(!me||me.status==='waitlist')?`<a class="btn primary" href="#partita/${m.id}/iscritti">${me?'Lista d’attesa · '+(waiting.indexOf(me)+1)+'° posto':'Conferma la presenza'}</a>`:''}
  ${cost&&due.length?`<section class="card block"><h2>Da pagare</h2>${due.map(payment).join('')}</section>`:''}
- ${can?`<div class="row actions"><button class="primary grow" id="copy-match">Copia per WhatsApp</button></div>`:''}
+ ${can?`<div class="row actions">${open(m)?guestButton:""}<button class="primary grow" id="copy-match">Copia per WhatsApp</button></div>`:''}
  ${cost&&paid.length?`<details class="card block"><summary class="line">Hanno pagato · ${paid.length}</summary>${paid.map(payment).join('')}</details>`:''}
  ${cost&&can&&due.some(p=>p.user_id)?'<button id="remind">Sollecita chi non ha pagato</button>':''}
  ${m.payment_url?.startsWith('https://')?`<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(m.payment_url)}">Paga la quota</a>`:''}
@@ -65,5 +66,6 @@ export async function overview({m,confirmed,waiting,manager,me}){
  await navigator.clipboard.writeText(text);toast('Testo copiato per WhatsApp')
  }
  on('#copy-match',()=>share(false));on('#share-match',()=>share(true))
+ if(can&&open(m))guestActions(m,[...confirmed,...waiting])
  await controls(m,me,manager,open(m))
 }

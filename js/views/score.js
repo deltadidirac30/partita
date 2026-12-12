@@ -1,15 +1,15 @@
 import {teams} from '../core.js'
 import { db, state as s, $, esc, field, options, submit, on, result, rpc, toast } from '../core.js'
-export async function score({ m, me, confirmed }) {
+export async function score({ m, manager, confirmed }) {
   const can =
-    me?.status === 'confirmed' &&
+    manager &&
     m.status !== 'cancelled' &&
     Date.now() >= Date.parse(m.starts_at) + m.duration_min * 60000
   const events = await result(db.from('match_events').select('*').eq('match_id', m.id).order('minute'))
   const names = Object.fromEntries(
     confirmed
       .filter((p) => p.team)
-      .map((p) => [p.user_id, teams[p.team] + ' · ' + (p.profiles?.nickname || 'Ex membro')]),
+      .map((p) => [p.id, teams[p.team] + ' · ' + (p.profiles?.nickname || 'Ex membro')]),
   )
   function goal(e = {}) {
     return `<fieldset class="card"><legend>Gol</legend>
@@ -36,7 +36,7 @@ export async function score({ m, me, confirmed }) {
  <div id="events" class="stack">${events.map(goal).join('')}</div>
  ${Object.keys(names).length ? '<button type="button" id="add">+ Aggiungi gol</button>' : '<small>Per indicare i marcatori servono le squadre.</small>'}
  <button class="primary">Salva risultato</button></form>`
-     : '<small>I partecipanti possono inserire il risultato dopo la fine della partita.</small>'
+     : '<small>Gli organizzatori e gli admin possono inserire il risultato dopo la fine della partita.</small>'
  }`
   on('#add', () => $('#events').insertAdjacentHTML('beforeend', goal()))
   if (!can) return
@@ -75,7 +75,10 @@ export async function statistics(season = null) {
       key === 'goals' ? people : (data[key] || []).map((id) => people.find((p) => p.user_id === id))
     $('#ranking').innerHTML =
       (key === 'wins' ? '<small>Minimo tre presenze</small>' : '') +
-      (sorted
+      sections(sorted,key)
+  }
+  function sections(sorted,key){
+   const render=(list)=>(list
         .map(
           (p, i) => `<details class="card">
  <summary>${i + 1}. ${esc(p.nickname)} · ${key === 'wins' ? p.rate + '%' : p[key]}</summary>
@@ -85,6 +88,9 @@ export async function statistics(season = null) {
  ${p.km != null ? `<p>${p.km} km · Media ${p.avg_km} km</p>` : ''}</details>`,
         )
         .join('') || '<p>Classifica ancora vuota.</p>')
+   const members=sorted.filter(p=>!p.external)
+   const guests=sorted.filter(p=>p.external)
+   return render(members)+(guests.length?'<h2>Esterni</h2>'+render(guests):'')
   }
   rank('goals')
   on('[data-rank]', (el) => {

@@ -9,8 +9,8 @@ export async function keeper({m,confirmed,manager}){
  const start=Date.parse(m.starts_at)
  const time=min=>new Date(start+min*60000).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})
  const name=(team,i)=>{
- const id=turns.find(t=>t.team===team&&t.turn_index===i)?.user_id
- return esc(confirmed.find(p=>p.user_id===id)?.profiles?.nickname||'—')
+ const id=turns.find(t=>t.team===team&&t.turn_index===i)?.player_id
+ return esc(confirmed.find(p=>p.id===id)?.profiles?.nickname||'—')
  }
  const ready=confirmed.every(p=>p.status==='confirmed'&&p.team)&&sides.every(t=>confirmed.some(p=>p.team===t))
  const total=Math.ceil(m.duration_min/m.gk_rotation_min)
@@ -39,7 +39,7 @@ export async function keeper({m,confirmed,manager}){
  const count=Math.ceil(m.duration_min/minutes)
  const queue=[]
  while(queue.length<count)queue.push(...(keeper?[keeper]:shuffle(team)))
- order[t]=queue.slice(0,count).map(p=>p.user_id)
+ order[t]=queue.slice(0,count).map(p=>p.id)
  }
  await rpc('generate_goalkeeper_turns',{p_match:m.id,p_minutes:Number(minutes),p_fixed:!!fixed,p_order:order})
  drawn=m.id
