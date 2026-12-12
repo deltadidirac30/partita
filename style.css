@@ -2026,3 +2026,11 @@ nav a.next-match[aria-current] > span {
 .pick-riflettori i + i {
   background: #3a6fc4;
 }
+/* Le schede della partita sono link .btn: niente angoli né bordi dello stile Riflettori */
+[data-style='riflettori'] .tabs > * {
+  border-radius: 0;
+  border-color: transparent;
+}
+[data-style='riflettori'] .tabs > .active {
+  border-bottom-color: var(--accent);
+}
