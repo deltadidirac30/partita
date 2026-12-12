@@ -171,7 +171,7 @@ CREATE TABLE IF NOT EXISTS public.notifications (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     type        TEXT NOT NULL CHECK (type IN (
-                    'match_created','spot_free','promoted_from_waitlist',
+                    'match_created','spot_free','match_full','promoted_from_waitlist',
                     'match_changed','match_cancelled','reminder','lineup_ready','result')),
     match_id    UUID REFERENCES public.matches(id) ON DELETE CASCADE,
     group_id    UUID REFERENCES public.groups(id)  ON DELETE CASCADE,

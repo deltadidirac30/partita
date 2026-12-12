@@ -63,6 +63,12 @@ Alla creazione tutti i membri del gruppo ricevono una notifica.
   "Si è liberato un posto: sei dentro" (già implementato in `leave_match`). Aggiungi una regola: se mancano
   meno di 3 ore all'inizio, invece della promozione automatica si avvisano **tutti** quelli in lista e il
   primo che conferma prende il posto (stessa RPC atomica). Rendi la soglia una costante facile da cambiare.
+- "Si libera un posto? Lo sanno tutti": se dopo un ritiro non c'è nessuno in lista d'attesa, avvisa tutti i
+  membri del gruppo non iscritti ("Si è liberato un posto per giovedì, 9/10").
+- "Siete al completo? Si gioca": quando i confermati arrivano a `capacity`, notifica a tutti gli iscritti
+  ("Siete 10/10, si gioca!"), una volta sola per partita (di nuovo solo se si scende e si torna al completo).
+- Le notifiche della partita arrivano anche se il gruppo WhatsApp è silenziato: sono push dell'app, con
+  impostazioni per tipo nel profilo, ma promemoria e modifiche della partita sono attivi di default.
 - L'organizzatore vede chi si è tolto e quando (per i ritiri dell'ultimo minuto nelle statistiche divertenti).
 
 ### 5. Modifiche di orario o campo
