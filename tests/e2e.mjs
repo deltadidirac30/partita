@@ -114,7 +114,7 @@ export async function test([owner, friend], finish) {
       await tap('#add')
       await find('[name=minute]').fill('3')
       const scorer = await find('[name=scorer_id] option')
-        .filter({ hasText: 'A ·' })
+        .filter({ hasText: 'Chiari ·' })
         .first()
         .getAttribute('value')
       await find('[name=scorer_id]').selectOption(scorer)

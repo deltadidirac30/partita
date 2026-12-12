@@ -11,3 +11,4 @@
 - La distanza e gli scatti vengono stimati fra punti GPS consecutivi, ignorando pause oltre 30 secondi. I punti esterni al campo non entrano nella heatmap. Il riepilogo include al massimo 800 punti normalizzati e può essere sostituito o eliminato.
 - La copia offline contiene nome del gruppo e fino a venti partite future con nome del campo, orario e formato. Rimane nella sessione della scheda e viene rimossa al logout.
 - La durata si sceglie da “Ogni 5 min”. Il conto alla rovescia è automatico. Audio e schermo acceso sono facoltativi. Ogni giocatore riceve un solo avviso col suo primo turno per sorteggio.
+- I vecchi colori restano nel database per compatibilità. L’app usa sempre Chiari e Scuri, anche per le partite già create.

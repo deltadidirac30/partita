@@ -25,16 +25,6 @@ const date = (
 ) => new Date(v).toLocaleString('it-IT', opts)
 const occupied = (p) => ['confirmed', 'needs_reconfirm'].includes(p.status)
 const open = (m) => m.status === 'scheduled' && Date.parse(m.starts_at) > Date.now()
-export const colors = {
-  '#ffffff': 'Bianca',
-  '#121212': 'Nera',
-  '#d62035': 'Rossa',
-  '#185adb': 'Blu',
-  '#ffe438': 'Gialla',
-  '#009954': 'Verde',
-  '#ff7700': 'Arancione',
-}
-export const shirt = (m, t) => m['shirt_color_' + t.toLowerCase()]
 export const tabs = {
   iscritti: 'Iscritti',
   squadre: 'Squadre',
@@ -72,9 +62,6 @@ export function mapAt(el, lat, lng, zoom = 16) {
   }).addTo(map)
   return map
 }
-const colorPicker = (team, color) => `<div class="grow stack"><label>Maglia ${team.toUpperCase()}
- <select data-color="${team}">${options({ ...colors, '': 'Personalizzata' }, color)}</select></label>
- <input aria-label="Colore ${team.toUpperCase()}" name="${team}" type="color" value="${color}"></div>`
 export async function editor(id) {
   const m = id ? await result(db.from('matches').select('*').eq('id', id).single()) : null
   const fields = await result(db.from('fields').select('*').eq('group_id', s.group.id).order('name'))
@@ -99,26 +86,9 @@ export async function editor(id) {
      : `
  ${field('Quota a testa (€)', 'price', 'number', '', 'step="0.01" min="0" max="9999.99"')}
  ${field('Link di pagamento', 'payment', 'url', '', 'pattern="https://.+" placeholder="https://"')}
- <div class="row">${colorPicker('a', '#ffffff')}${colorPicker('b', '#185adb')}</div>
  <label>Note<textarea name="notes" maxlength="1500"></textarea></label>`
  }
  <button class="primary">${m ? 'Salva modifiche' : 'Crea partita'}</button></form><form id="search"></form>`
-  on(
-    '[data-color]',
-    (el) => {
-      const picker = $('[name=' + el.dataset.color + ']')
-      if (el.value) picker.value = el.value
-      else picker.click()
-    },
-    'change',
-  )
-  on(
-    'input[type=color]',
-    (el) => {
-      $('[data-color=' + el.name + ']').value = colors[el.value] ? el.value : ''
-    },
-    'input',
-  )
   const map = mapAt('map', 42.3, 12.5, 5)
   s.cleanup = () => map.remove()
   let marker
@@ -264,7 +234,7 @@ async function players({ m, confirmed, waiting, me, manager }) {
  ${me?.status === 'waitlist' ? `<strong>Sei ${waiting.indexOf(me) + 1}° in lista d’attesa</strong>` : ''}
  ${open(m) && me?.status !== 'needs_reconfirm' ? `<div class="row"><button id="yes" class="primary grow">Ci sono${me?.status === 'confirmed' ? ' ✓' : ''}</button><button id="no" class="grow">Non ci sono${me?.status === 'declined' ? ' ✓' : ''}</button></div>` : ''}
  ${confirmed.map(row).join('')}${waiting.length ? '<h2>Lista d’attesa</h2>' + waiting.map(row).join('') : ''}</section>
- <section class="card"><h2>Info partita</h2><div class="row">${['A', 'B'].map((t) => `<span class="swatch" style="background:${esc(shirt(m, t))}"></span>${t} · ${colors[shirt(m, t)] || esc(shirt(m, t))}`).join('')}</div>
+ <section class="card"><h2>Info partita</h2><span>Chiari vs Scuri</span>
  ${m.notes ? '<p class="notes">' + esc(m.notes) + '</p>' : ''}
  ${m.price_per_person != null ? `<strong>Quota ${Number(m.price_per_person).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}</strong>` : ''}
  ${m.payment_url?.startsWith('https://') ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(m.payment_url)}">Paga la quota ↗</a>` : ''}

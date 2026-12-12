@@ -57,7 +57,7 @@ export async function run({ m, confirmed, me }) {
   }
  ${
    activities.length
-     ? `<section class="card"><label>Mappa di calore<select id="who">${options({ ...Object.fromEntries(activities.map((a) => [a.user_id, person(a.user_id)?.profiles?.nickname || 'Ex membro'])), A: 'Squadra A', B: 'Squadra B' }, s.user.id)}</select></label>
+     ? `<section class="card"><label>Mappa di calore<select id="who">${options({ ...Object.fromEntries(activities.map((a) => [a.user_id, person(a.user_id)?.profiles?.nickname || 'Ex membro'])), A: 'Chiari', B: 'Scuri' }, s.user.id)}</select></label>
  <div id="metrics"></div><canvas id="heat" width="360" height="600" aria-label="Mappa di calore della corsa"></canvas></section>`
      : ''
  }`

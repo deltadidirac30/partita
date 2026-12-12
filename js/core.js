@@ -93,3 +93,5 @@ export function segments(name,values,selected,label){
  return `<div class="segments" role="radiogroup" aria-label="${esc(label)}">${pairs.map(([v,text])=>`<label><input type="radio" name="${esc(name)}" value="${esc(v)}" ${v==selected?'checked':''}><span>${esc(text)}</span></label>`).join('')}</div>`
 }
 paths.dice='M6 3H18Q21 3 21 6V18Q21 21 18 21H6Q3 21 3 18V6Q3 3 6 3M8 8h.1M12 12h.1M16 16h.1'
+
+export const teams={A:'Chiari',B:'Scuri'}

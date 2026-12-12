@@ -1,5 +1,5 @@
 import { db, state as s, $, esc, options, on, result, rpc, toast } from '../core.js'
-import { shirt } from './matches.js'
+import {teams} from '../core.js'
 const presets = {
   5: ['1-2-1', '2-1-1', '2-2'],
   6: ['2-2-1', '1-3-1', '3-2'],
@@ -72,7 +72,7 @@ function art(m, players) {
    .filter((p) => p.team)
    .map(
      (p) => `<g data-player="${p.id}" transform="translate(${p.x * 360} ${p.y * 600})">
- <circle r="17" stroke="white" stroke-width="1.5" fill="${esc(shirt(m, p.team))}"/>
+ <circle r="17" stroke="white" stroke-width="1.5" fill="${p.team==='A'?'#f6f6f2':'#161816'}"/>
  <g fill="white" font-family="sans-serif" font-weight="bold" text-anchor="middle" stroke="#09261e" stroke-width="3" paint-order="stroke">
  <text y="5" font-size="13">${esc(p.name.slice(0, 2).toUpperCase())}</text>
  <text y="29" font-size="11">${esc(p.name.slice(0, 10))}</text><text y="40" font-size="9">${esc(p.role)}</text></g></g>`,
@@ -129,7 +129,7 @@ export async function lineup({ m, confirmed, manager }) {
   }
   function draw() {
     $('#panel').innerHTML =
-      `<div class="row">${sides.map((t) => `<label class="grow">Squadra ${t}<select data-side="${t}" ${can ? '' : 'disabled'}>${options(Object.fromEntries(presets[m.format].map((v) => [v, v])), formations[t])}</select></label>`).join('')}</div>
+      `<div class="row">${sides.map((t) => `<label class="grow">${teams[t]}<select data-side="${t}" ${can ? '' : 'disabled'}>${options(Object.fromEntries(presets[m.format].map((v) => [v, v])), formations[t])}</select></label>`).join('')}</div>
  ${can ? '<button id="auto">Bilancia automaticamente</button><small>Trascina per spostare. Attraversa la metà campo per cambiare squadra. Salva per avvisare il gruppo e azzerare i turni.</small>' : ''}
  <div class="pitch ${can ? 'editable' : ''}">${art(m, players)}</div>
  ${can ? '<button id="lineup" class="primary">Salva e avvisa</button>' : ''}
@@ -139,9 +139,9 @@ export async function lineup({ m, confirmed, manager }) {
      (p) =>
        `<div class="row"><strong class="grow">${esc(p.name)}</strong>${
          can
-           ? `<select class="side" aria-label="Squadra di ${esc(p.name)}" data-team="${p.id}">${options({ A: 'A', B: 'B' }, p.team)}</select>
+           ? `<select class="side" aria-label="Squadra di ${esc(p.name)}" data-team="${p.id}">${options(teams, p.team)}</select>
  <select class="grow" aria-label="Ruolo di ${esc(p.name)}" data-role="${p.id}">${options(roleNames, p.role)}</select>`
-           : esc(p.team || 'Da assegnare') + ' ' + esc(p.role)
+           : esc(teams[p.team] || 'Da assegnare') + ' ' + esc(p.role)
        }</div>`,
    )
    .join('')}`

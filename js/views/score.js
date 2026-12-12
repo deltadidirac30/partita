@@ -1,3 +1,4 @@
+import {teams} from '../core.js'
 import { db, state as s, $, esc, field, options, submit, on, result, rpc, toast } from '../core.js'
 export async function score({ m, me, confirmed }) {
   const can =
@@ -8,7 +9,7 @@ export async function score({ m, me, confirmed }) {
   const names = Object.fromEntries(
     confirmed
       .filter((p) => p.team)
-      .map((p) => [p.user_id, p.team + ' · ' + (p.profiles?.nickname || 'Ex membro')]),
+      .map((p) => [p.user_id, teams[p.team] + ' · ' + (p.profiles?.nickname || 'Ex membro')]),
   )
   function goal(e = {}) {
     return `<fieldset class="card"><legend>Gol</legend>
@@ -20,13 +21,13 @@ export async function score({ m, me, confirmed }) {
   }
   const number = (t) =>
     field(
-      'Squadra ' + t,
+      teams[t],
       'score_' + t.toLowerCase(),
       'number',
       m['score_' + t.toLowerCase()] ?? 0,
       'required min="0" max="999"',
     )
-  $('#panel').innerHTML = `<section class="card"><h2>Squadra A · Squadra B</h2>
+  $('#panel').innerHTML = `<section class="card"><h2>Chiari · Scuri</h2>
  <strong class="big">${m.score_a ?? '–'} : ${m.score_b ?? '–'}</strong>
  ${events.map((e) => `<p>${e.minute}′ · ${esc(names[e.scorer_id])} ${e.type === 'own_goal' ? '(autogol)' : ''} ${e.assist_id ? ' · Assist ' + esc(names[e.assist_id]) : ''}</p>`).join('')}</section>
  ${
@@ -67,7 +68,7 @@ export async function statistics(season = null) {
  <div class="tabs"><button class="active" data-rank="goals">Gol</button><button data-rank="assists">Assist</button><button data-rank="wins">% Vittorie</button></div>
  <section id="ranking" class="stack"></section>
  <h2>Premi del gruppo</h2><div class="badges">${data.badges?.map((b) => `<article class="card"><small>★ ${esc(b.label)}</small><strong>${esc(b.nickname)}</strong><h2>${esc(b.value)}</h2></article>`).join('') || 'Ancora nessun premio.'}</div>
- <h2>Storico</h2><p>Serie migliori · A ${data.streaks?.A || 0} · B ${data.streaks?.B || 0}</p>
+ <h2>Storico</h2><p>Serie migliori · Chiari ${data.streaks?.A || 0} · Scuri ${data.streaks?.B || 0}</p>
  ${data.history?.map((h) => `<a href="#partita/${h.id}/risultato" class="card fixture"><small>${new Date(h.date).toLocaleDateString('it-IT')}</small>${esc(h.name)}<b class="big">${h.a} – ${h.b}</b></a>`).join('') || '<p>Nessun risultato registrato.</p>'}`
   function rank(key) {
     const sorted =
