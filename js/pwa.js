@@ -1,0 +1,72 @@
+import {db,state as s,$,result,rpc,toast,on,task,SUPABASE_URL} from './core.js'
+const types={match_created:'Nuove partite',match_changed:'Modifiche e riconferme',match_cancelled:'Annullamenti',spot_free:'Posti liberi',promoted_from_waitlist:'Promozione dalla lista',match_full:'Partita al completo',reminder:'Promemoria',lineup_ready:'Squadre pronte',result:'Risultati'}
+const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+let prompt
+function banner(text,label,action){
+ const el=document.createElement('aside')
+ el.className='banner row'
+ el.innerHTML=`<span>${text}</span><button>${label}</button><button aria-label="Chiudi">×</button>`
+ el.querySelector('button').onclick=()=>{task(action);el.remove()}
+ el.lastChild.onclick=()=>el.remove()
+ document.body.append(el)
+}
+async function install(){
+ if(prompt){await prompt.prompt();prompt=null}
+ else toast(ios?'In Safari usa Condividi → Aggiungi alla schermata Home':'Apri il menu del browser e scegli Installa app o Aggiungi alla schermata Home')
+}
+function offer(){
+ if(!installed&&!localStorage.offered){banner('Partita sul telefono','Installa l’app',install);localStorage.offered='1'}
+}
+if(ios)offer()
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;offer()})
+if('serviceWorker'in navigator){
+ const sw=navigator.serviceWorker
+ let updating=false
+ sw.addEventListener('controllerchange',()=>{if(updating)location.reload()})
+ sw.register('./sw.js').then(reg=>{
+ const check=()=>{if(reg.waiting&&sw.controller)banner('Nuova versione disponibile','Aggiorna',()=>{updating=true;reg.waiting.postMessage('update')})}
+ check()
+ reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',check))
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&navigator.onLine)reg.update().catch(()=>{})})
+ }).catch(()=>toast('Installazione non disponibile'))
+}
+async function current(){
+ if(!('PushManager'in window&&'serviceWorker'in navigator))return
+ return (await navigator.serviceWorker.ready).pushManager.getSubscription()
+}
+s.unsubscribe=async()=>{
+ const sub=await current()
+ if(sub){
+ await result(db.from('push_subscriptions').delete().eq('endpoint',sub.endpoint))
+ await sub.unsubscribe()
+ }
+}
+async function subscribe(){
+ if(await Notification.requestPermission()!=='granted')throw Error('Consenti le notifiche nelle impostazioni del browser')
+ const reg=await navigator.serviceWorker.ready
+ const {publicKey}=await (await fetch(SUPABASE_URL+'/functions/v1/send-push?vapid')).json()
+ const sub=await current()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKey})
+ const {keys}=sub.toJSON()
+ await rpc('save_push_subscription',{p_endpoint:sub.endpoint,p_p256dh:keys.p256dh,p_auth:keys.auth,p_user_agent:navigator.userAgent})
+}
+export async function preferences(){
+ const pref=await result(db.from('preferences').select('*').eq('user_id',s.user.id).maybeSingle())
+ const sub=await current()
+ const active=sub&&await result(db.from('push_subscriptions').select('id').eq('endpoint',sub.endpoint).maybeSingle())
+ const denied=window.Notification?.permission==='denied'
+ const supported='PushManager'in window&&'Notification'in window&&(!ios||installed)
+ if(!$('#preferences'))return
+ $('#preferences').innerHTML=`<section class="card"><h2>App e notifiche</h2>
+ ${installed?'':`<button id="install">Installa l’app</button>${ios?'<p>In Safari tocca Condividi → Aggiungi alla schermata Home.</p>':''}`}
+ <small>Su iPhone le push funzionano dalla Home con iOS 16.4 o successivo.</small>
+ ${denied?'<p>Permesso negato. Abilita le notifiche nelle impostazioni del sito o dell’app.</p>':supported?`<button class="primary" id="push">${active?'Disattiva su questo dispositivo':'Attiva le notifiche su questo dispositivo'}</button>`:'<p>Push non disponibili in questo browser.</p>'}
+ ${Object.entries(types).map(([k,label])=>`<label class="row"><input type="checkbox" value="${k}" ${pref?.muted.includes(k)?'':'checked'}>${label}</label>`).join('')}</section>`
+ on('#install',install)
+ on('#push',async()=>{await (active?s.unsubscribe():subscribe());await preferences()})
+ on('#preferences input',async()=>{
+ const muted=Array.from(document.querySelectorAll('#preferences input:not(:checked)'),el=>el.value)
+ await result(db.from('preferences').upsert({user_id:s.user.id,muted}))
+ toast('Preferenze aggiornate')
+ },'change')
+}

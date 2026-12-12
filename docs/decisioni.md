@@ -4,3 +4,4 @@
 - Tema di sistema. Avatar a scelta fra iniziali e simboli. Il gruppo attivo resta selezionato sul dispositivo.
 - Le ultime tre ore si contano rispetto all’orario aggiornato. In questa finestra chiunque nel gruppo può prenotare il posto libero. La soglia è in private.release_spot.
 - Una modifica a meno di due ore dall’inizio fa scadere subito la riserva. Il job libera i posti al passaggio successivo.
+- Le preferenze valgono sia per la campanella sia per le push. I promemoria partono dalle 18 (Europe/Rome) del giorno prima e da due ore prima del calcio d’inizio. I due invii sono unici anche se cambia l’orario.

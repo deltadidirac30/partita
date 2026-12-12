@@ -56,3 +56,8 @@ Apri `http://localhost:8000/`.
 - 1. Accesso, registrazione, recupero, profilo, gruppi e inviti in js/views/account.js. Profili creati dal database.
 - 2. Creazione con Leaflet, campi salvati, lista in tempo reale, pagamenti esterni e ritiri (withdrawals).
 - 3. Modifica e annullamento, riconferma, storico dei ritiri e notifiche in app. Configurazione Auth in supabase/config.toml.
+- 4. Preferenze in preferences e notifiche Web Push. Il job pg_cron controlla ogni cinque minuti le scadenze e i promemoria. La sera parte dalle 18 italiane.
+
+## Configurazione push
+
+Dopo le migration, esegui `supabase functions deploy send-push --use-api`. La configurazione in supabase/config.toml permette la richiesta pubblica della chiave VAPID. Il POST richiede il segreto del database. Se cambi progetto, aggiorna gli URL in js/config.js, nella CSP, nel webhook SQL e nella funzione.

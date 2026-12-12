@@ -1,3 +1,4 @@
+import {preferences} from '../pwa.js'
 import {db,state as s,$,esc,field,options,avatar,roles,brand,on,submit,result,rpc,toast,go,SITE_URL} from '../core.js'
 const nick=value=>field('Nickname','nickname','text',value,'required minlength="2" maxlength="30" autocomplete="nickname"')
 const email=value=>field('Email','email','email',value,'required autocomplete="email" placeholder="nome@esempio.it"')
@@ -31,6 +32,7 @@ export async function profile(){
  <button id="logout" class="danger">Esci dall’account</button>`
  submit('#profile',async data=>{data.shirt_number=data.shirt_number||null;await result(db.from('profiles').update(data).eq('id',p.id));toast('Profilo aggiornato');await s.render()})
  for(const id of ['email','pass'])submit('#'+id,async data=>{await result(db.auth.updateUser(data,{emailRedirectTo:SITE_URL}));toast(id==='email'?'Controlla la posta per confermare':'Password aggiornata')})
+ await preferences()
  on('#logout',async()=>{await s.unsubscribe?.();await result(db.auth.signOut({scope:'local'}))})
 }
 export function groups(){
