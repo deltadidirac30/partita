@@ -322,4 +322,12 @@ await assert.rejects(as(p1, `select update_group('${g}','Nuovo','','blue',null,n
 await as(2, `select update_group('${g}','Calcetto del giovedì','Mai una partita persa a tavolino','green',null,'${f}')`)
 assert.equal((await as(p1, `select motto, color, home_field_id from groups where id='${g}'`)).color, 'green')
 console.log('Gruppo personalizzato verificato')
+// Posto libero: non a chi ha detto di no
+const day5 = (await as(2, `select create_match('${g}','${f}',now()+interval '5 days','{"format":5,"duration":60}') id`)).id
+await as(p1, `select join_match('${day5}')`)
+await as(p2, `select leave_match('${day5}')`)
+await as(p1, `select leave_match('${day5}')`)
+const free5 = (await run(`select user_id from notifications where type='spot_free' and match_id='${day5}'`)).map((r) => r.user_id)
+assert.ok(!free5.includes(users[p1]) && !free5.includes(users[p2]) && free5.includes(users[p3]))
+console.log('Posto libero solo a chi non ha risposto verificato')
 await db.close()
