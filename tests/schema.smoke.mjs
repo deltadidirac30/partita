@@ -278,6 +278,14 @@ assert.equal(
 )
 await as(p1, `insert into skills(user_id,shooting,passing,running,strength,mindset,heart) values('${users[p1]}',5,4,3,2,1,3)`)
 assert.equal(Number((await as(p2, `select overall from skills where user_id='${users[p1]}'`)).overall), 3)
+// Come fa il sito: upsert sulla stessa riga
+await as(
+  p1,
+  `insert into skills(user_id,shooting,passing,running,strength,mindset,heart) values('${users[p1]}',5,5,3,2,1,2)
+   on conflict(user_id) do update set user_id=excluded.user_id,shooting=excluded.shooting,passing=excluded.passing,
+   running=excluded.running,strength=excluded.strength,mindset=excluded.mindset,heart=excluded.heart`,
+)
+assert.equal(Number((await as(p2, `select overall from skills where user_id='${users[p1]}'`)).overall), 3)
 await assert.rejects(
   as(p2, `insert into skills(user_id,shooting,passing,running,strength,mindset,heart) values('${users[p1]}',1,1,1,1,1,1)`),
 )
