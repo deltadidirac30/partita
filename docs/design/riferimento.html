@@ -1,0 +1,116 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="fonts.css">
+<style>
+body{background:#e4e4e1}
+.p{background:#f6f6f4;color:#141614;font-family:Geist;font-size:15px}
+.mono{font-family:GeistMono;font-variant-numeric:tabular-nums}
+.top{padding:56px 20px 8px;display:flex;align-items:center;gap:10px}
+.back{width:34px;height:34px;border-radius:10px;background:#fff;border:1px solid #e3e3df;display:flex;align-items:center;justify-content:center}
+.top h1{font-size:17px;font-weight:600}
+.top .sp{flex:1}
+.hd{padding:8px 20px 0}
+.hd .d{color:#6b6e69;font-size:14px}
+.hd h2{font-size:30px;font-weight:650;letter-spacing:-.9px;line-height:1.1;margin-top:4px}
+.chips{display:flex;gap:6px;padding:12px 20px 0}
+.chip{font-size:13px;padding:5px 10px;border-radius:999px;background:#ebebe7;color:#3b3e3a}
+.seg{margin:16px 20px 0;display:flex;gap:18px;border-bottom:1px solid #e3e3df}
+.seg div{padding:0 0 10px;font-size:14px;color:#7b7e79;font-weight:500}
+.seg .a{color:#141614;box-shadow:inset 0 -2px 0 #1d6b47}
+.blk{margin:14px 16px 0;background:#fff;border:1px solid #e8e8e4;border-radius:16px}
+.blk .t{padding:14px 16px 0;font-size:13px;color:#6b6e69;font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);padding:8px 0 14px}
+.kpi{padding:0 16px;border-left:1px solid #efefeb}.kpi:first-child{border:0}
+.kpi b{display:block;font-size:28px;font-weight:600;letter-spacing:-1px}
+.kpi b span{color:#a3a6a1;font-weight:500;font-size:20px}
+.kpi small{font-size:12px;color:#6b6e69}
+.bar{height:6px;border-radius:3px;background:#efefeb;margin:0 16px 14px;overflow:hidden;display:flex}
+.bar i{background:#1d6b47}.bar i+i{background:#9cc7b1}
+.row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid #f0f0ec}
+.av{width:30px;height:30px;border-radius:50%;background:#ebebe7;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#3b3e3a}
+.av.ext{background:#fff;border:1px dashed #b5b8b2}
+.row .n{flex:1;font-weight:500}
+.row .n small{display:block;font-weight:400;color:#7b7e79;font-size:12px}
+.pill{font-size:12px;padding:3px 8px;border-radius:999px;font-weight:500}
+.ok{background:#e4f1ea;color:#1d6b47}.no{background:#f7ebe4;color:#a4522a}
+.btns{display:flex;gap:8px;margin:14px 16px 0}
+.b{flex:1;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px}
+.b1{background:#141614;color:#fff}.b2{background:#fff;border:1px solid #dcdcd8}
+/* pitch */
+.pitch{margin:14px 16px 0;height:520px;border-radius:18px;background:#2f7a52;position:relative;overflow:hidden}
+.pitch svg{position:absolute;inset:0}
+.pl{position:absolute;transform:translate(-50%,-22px);display:flex;flex-direction:column;align-items:center;gap:5px}
+.dot{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.L .dot{background:#f6f6f2;color:#141614}.D .dot{background:#161816;color:#fff;box-shadow:0 0 0 1.5px rgba(255,255,255,.5),0 2px 6px rgba(0,0,0,.25)}
+.tag{background:rgba(255,255,255,.94);color:#141614;border-radius:7px;padding:3px 7px 3px;font-size:12px;font-weight:600;white-space:nowrap;line-height:1.15;text-align:center}
+.tag span{display:block;font-family:GeistMono;font-size:9.5px;color:#6b6e69;font-weight:500;letter-spacing:.03em}
+.ex .dot{outline:1.5px dashed #141614;outline-offset:-5px}
+.legend{display:flex;justify-content:space-between;margin:12px 20px 0;font-size:13px;color:#3b3e3a}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+/* porta */
+.draw{margin:14px 16px 0;background:#fff;border:1px solid #e8e8e4;border-radius:16px;padding:16px}
+.now{display:flex;align-items:center;gap:12px}
+.now .clock{margin-left:auto;font-size:34px;font-weight:600;letter-spacing:-1px}
+.turn{display:grid;grid-template-columns:54px 1fr 1fr;gap:8px;align-items:center;padding:9px 16px;border-top:1px solid #f0f0ec;font-size:14px}
+.turn .mono{color:#7b7e79;font-size:13px}
+.turn.cur{background:#f2f7f4}
+.turn.cur .mono{color:#1d6b47;font-weight:600}
+.k{display:flex;align-items:center;gap:7px}.k i{width:10px;height:10px;border-radius:50%}
+.nav{position:absolute;bottom:0;left:0;right:0;height:82px;background:rgba(246,246,244,.95);border-top:1px solid #e3e3df;display:grid;grid-template-columns:repeat(4,1fr);padding-top:10px}
+.nav div{text-align:center;font-size:11px;color:#8a8d88;font-weight:500}
+.nav svg{display:block;margin:0 auto 4px}
+.nav .a{color:#141614}
+</style></head><body>
+<!-- 1: riepilogo -->
+<div class="phone p">
+  <div class="top"><div class="back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#141614" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></div><div class="sp"></div><div class="back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#141614" stroke-width="1.8"><path d="M4 12v8h16v-8M12 3v13M7 8l5-5 5 5"/></svg></div></div>
+  <div class="hd"><div class="d">Giovedì 18 dicembre · 21:00–22:00</div><h2>Tor di Quinto, campo 3</h2></div>
+  <div class="chips"><span class="chip">Calcio a 5</span><span class="chip">8 € a testa</span><span class="chip">Chiari vs Scuri</span></div>
+  <div class="seg"><div class="a">Riepilogo</div><div>Giocatori</div><div>Squadre</div><div>Porta</div><div>Risultato</div></div>
+  <div class="blk"><div class="t">Organizzazione</div>
+    <div class="kpis"><div class="kpi"><b>9<span>/10</span></b><small>presenti</small></div><div class="kpi"><b>2</b><small>esterni</small></div><div class="kpi"><b>6<span>/9</span></b><small>hanno pagato</small></div></div>
+    <div class="bar"><i style="width:60%"></i><i style="width:30%"></i></div>
+    <div class="row"><div class="n">Incassati<small>48 € su 72 €</small></div><span class="pill no">24 € da incassare</span></div>
+  </div>
+  <div class="blk"><div class="t">Da pagare</div>
+    <div class="row"><div class="av">LF</div><div class="n">Luca Ferri</div><span class="pill no">8 €</span></div>
+    <div class="row"><div class="av ext">GB</div><div class="n">Gianni<small>esterno · invitato da Marco</small></div><span class="pill no">8 €</span></div>
+    <div class="row"><div class="av">DS</div><div class="n">Dario Sala</div><span class="pill no">8 €</span></div>
+  </div>
+  <div class="btns"><div class="b b2">+ Aggiungi esterno</div><div class="b b1">Copia per WhatsApp</div></div>
+  <div class="nav"><div class="a"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Partite</div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6"/></svg>Gruppo</div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistiche</div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profilo</div></div>
+</div>
+<!-- 2: squadre -->
+<div class="phone p">
+  <div class="top"><div class="back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#141614" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></div><h1>Squadre</h1><div class="sp"></div><span class="mono" style="font-size:13px;color:#6b6e69">2-1-1 · 2-1-1</span></div>
+  <div class="legend"><span><i style="background:#f6f6f2;border:1px solid #c9cbc6"></i>Chiari</span><span><i style="background:#161816"></i>Scuri</span></div>
+  <div class="pitch"><svg viewBox="0 0 358 520" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"><g fill="rgba(255,255,255,.035)" stroke="none"><rect x="0" y="0" width="358" height="65"/><rect x="0" y="130" width="358" height="65"/><rect x="0" y="260" width="358" height="65"/><rect x="0" y="390" width="358" height="65"/></g><rect x="14" y="14" width="330" height="492" rx="3"/><path d="M14 260h330"/><circle cx="179" cy="260" r="42"/><rect x="109" y="14" width="140" height="54"/><rect x="109" y="452" width="140" height="54"/></svg>
+    <div class="pl L" style="left:50%;top:88%"><div class="dot">LF</div><div class="tag">Ferri<span>POR</span></div></div>
+    <div class="pl L" style="left:24%;top:70%"><div class="dot">AC</div><div class="tag">Conti<span>DIF</span></div></div>
+    <div class="pl L ex" style="left:76%;top:70%"><div class="dot">GB</div><div class="tag">Gianni<span>DIF · EST.</span></div></div>
+    <div class="pl L" style="left:50%;top:57%"><div class="dot">MR</div><div class="tag">Rinaldi<span>ATT</span></div></div>
+    <div class="pl D" style="left:50%;top:41%"><div class="dot">TB</div><div class="tag">Bassi<span>ATT</span></div></div>
+    <div class="pl D" style="left:26%;top:27%"><div class="dot">PN</div><div class="tag">Neri<span>DIF</span></div></div>
+    <div class="pl D" style="left:74%;top:27%"><div class="dot">DS</div><div class="tag">Sala<span>DIF</span></div></div>
+    <div class="pl D" style="left:50%;top:9%"><div class="dot">DV</div><div class="tag">Villa<span>POR</span></div></div>
+  </div>
+  <div class="btns"><div class="b b2">Bilancia</div><div class="b b1">Salva e avvisa</div></div>
+</div>
+<!-- 3: porta -->
+<div class="phone p">
+  <div class="top"><div class="back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#141614" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></div><h1>Turni in porta</h1></div>
+  <div class="draw">
+    <div class="t" style="font-size:13px;color:#6b6e69;font-weight:500">In porta adesso</div>
+    <div class="now" style="margin-top:10px"><div><div class="k"><i style="background:#f6f6f2;border:1px solid #c9cbc6"></i><b>Conti</b></div><div class="k" style="margin-top:6px"><i style="background:#161816"></i><b>Neri</b></div></div><div class="clock mono">03:42</div></div>
+  </div>
+  <div class="btns"><div class="b b1"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" style="margin-right:8px"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="#fff"/><circle cx="15.5" cy="15.5" r="1.2" fill="#fff"/><circle cx="12" cy="12" r="1.2" fill="#fff"/></svg>Sorteggia ordine</div><div class="b b2" style="flex:.6">Ogni 5 min</div></div>
+  <div class="blk" style="overflow:hidden">
+    <div class="turn" style="color:#7b7e79;font-size:12px;border:0"><span>Orario</span><span>Chiari</span><span>Scuri</span></div>
+    <div class="turn"><span class="mono">21:00</span><span>Ferri</span><span>Villa</span></div>
+    <div class="turn cur"><span class="mono">21:05</span><span><b>Conti</b></span><span><b>Neri</b></span></div>
+    <div class="turn"><span class="mono">21:10</span><span>Gianni</span><span>Bassi</span></div>
+    <div class="turn"><span class="mono">21:15</span><span>Rinaldi</span><span>Sala</span></div>
+    <div class="turn"><span class="mono">21:20</span><span>Ferri</span><span>Villa</span></div>
+    <div class="turn"><span class="mono">21:25</span><span>Conti</span><span>Neri</span></div>
+  </div>
+  <div class="nav"><div class="a"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Partite</div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6"/></svg>Gruppo</div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistiche</div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profilo</div></div>
+</div>
+</body></html>
