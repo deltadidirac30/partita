@@ -24,6 +24,9 @@ import {
   vote,
   tones,
   setTheme,
+  peerScores,
+  icon,
+  cached,
 } from '../core.js'
 const nick = (value) =>
   field(
@@ -120,10 +123,51 @@ const average = (v) => {
   const list = Object.keys(skillNames).map((k) => Number(v?.[k]))
   return list.every((n) => n >= 1) ? list.reduce((a, b) => a + b, 0) / list.length : null
 }
+// Ritaglio quadrato al centro, 320 px, JPEG: pesa poche decine di KB.
+async function shrink(file) {
+  const img = await createImageBitmap(file)
+  const side = Math.min(img.width, img.height),
+    size = 320
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  canvas
+    .getContext('2d')
+    .drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size)
+  const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.85))
+  if (!blob) throw Error('Foto non leggibile')
+  return blob
+}
+async function removePhoto(url) {
+  const path = url?.split('/storage/v1/object/public/avatars/')[1]
+  if (path) await db.storage.from('avatars').remove([decodeURIComponent(path)])
+}
 export async function profile() {
   const p = s.profile
-  const mine = await result(db.from('skills').select('*').eq('user_id', p.id).maybeSingle())
+  // Stagione corrente: parte il 1° settembre, come nelle statistiche.
+  const now = new Date()
+  const season = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1
+  const [mine, peers, stats] = await Promise.all([
+    result(db.from('skills').select('*').eq('user_id', p.id).maybeSingle()),
+    peerScores().catch(() => ({})),
+    s.group
+      ? cached('stats:' + s.group.id + ':' + season, () =>
+          rpc('statistics', { p_group: s.group.id, p_season: season }),
+        ).catch(() => null)
+      : null,
+  ])
   const values = { ...mine }
+  const peer = peers[p.id]
+  const me = stats?.players?.find((x) => x.user_id === p.id && !x.external)
+  const prizes = (stats?.badges || []).filter((b) => b.nickname === p.nickname)
+  const number = (v, label) => `<div><strong>${v ?? 0}</strong><small>${label}</small></div>`
+  const seasonCard = `<section class="card season"><div class="split"><h2>La mia stagione</h2><span class="mono muted">${season}/${String(season + 1).slice(2)}</span></div>
+ ${
+   me
+     ? `<div class="numbers">${number(me.played, 'presenze')}${number(me.wins, 'vittorie')}${number(me.draws, 'pareggi')}${number(me.losses, 'sconfitte')}
+ ${number(me.goals, 'gol')}${number(me.assists, 'assist')}${number(me.keeper, 'in porta')}${number(me.km ? vote(me.km) : 0, 'km')}</div>
+ ${prizes.length ? `<div class="chips">${prizes.map((b) => `<span class="prize">${icon('trophy', 15)}${esc(b.label)}</span>`).join('')}</div>` : ''}`
+     : '<small>Ancora nessuna partita giocata in questa stagione.</small>'
+ }</section>`
   const theme = localStorage.theme || 'auto'
   const facts = [
     roles[p.preferred_role],
@@ -133,8 +177,10 @@ export async function profile() {
   $('main').innerHTML = `<h1>Profilo</h1>
  <section class="card player-card"><div class="row">${avatar(p).replace('class="avatar', 'class="avatar large')}
  <div class="grow"><h2>${esc(p.nickname)}</h2>${p.motto ? `<p class="motto">“${esc(p.motto)}”</p>` : `<small>${esc(s.user.email)}</small>`}</div>
- <div class="overall"><strong id="overall">${vote(average(values))}</strong><small>voto</small></div></div>
+ <div class="overall"><strong id="overall">${vote(average(values))}</strong><small>autovoto</small>
+ ${peer ? `<strong class="peer">${vote(peer.avg)}</strong><small>compagni · ${peer.n}</small>` : ''}</div></div>
  ${facts.length ? `<div class="chips">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}</section>
+ ${seasonCard}
  <form class="card" id="skills"><h2>Le mie caratteristiche</h2>
  <small>Datti un voto da 1 a 5 per ogni voce, con sincerità: serve a fare squadre equilibrate. Lo vedono i compagni del gruppo.</small>
  <div id="radar">${radar(values)}</div>
@@ -145,6 +191,10 @@ export async function profile() {
    )
    .join('')}
  <button class="primary">Salva i voti</button></form>
+ <section class="card"><h2>Foto</h2><div class="row">${avatar(p).replace('class="avatar', 'class="avatar large')}
+ <div class="stack grow"><label class="btn" for="photo">${p.photo_url ? 'Cambia foto' : 'Carica una foto'}</label>
+ <input type="file" id="photo" accept="image/*" hidden>${p.photo_url ? '<button type="button" id="no-photo" class="quiet">Togli la foto</button>' : ''}</div></div>
+ <small>La foto si vede ai compagni al posto delle iniziali. Viene ridotta sul telefono prima dell’invio.</small></section>
  <form class="card" id="profile"><h2>Il mio giocatore</h2>${nick(p.nickname)}
  ${field('Motto', 'motto', 'text', p.motto || '', 'maxlength="80" placeholder="Es. Palla a me e vi porto in finale"')}
  <div><span class="label">Colore</span><div class="tones">${Object.entries(tones)
@@ -186,6 +236,31 @@ export async function profile() {
     toast('Voti salvati')
   })
   on('[name=theme]', (el) => setTheme(el.value), 'change')
+  on(
+    '#photo',
+    async (el) => {
+      const file = el.files?.[0]
+      if (!file) return
+      const blob = await shrink(file)
+      const path = `${p.id}/${crypto.randomUUID()}.jpg`
+      await result(
+        db.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: false }),
+      )
+      const url = db.storage.from('avatars').getPublicUrl(path).data.publicUrl
+      await result(db.from('profiles').update({ photo_url: url }).eq('id', p.id))
+      await removePhoto(p.photo_url)
+      invalidate()
+      toast('Foto aggiornata')
+      await s.render()
+    },
+    'change',
+  )
+  on('#no-photo', async () => {
+    await result(db.from('profiles').update({ photo_url: null }).eq('id', p.id))
+    await removePhoto(p.photo_url)
+    invalidate()
+    await s.render()
+  })
   submit('#profile', async (data) => {
     data.shirt_number = data.shirt_number || null
     for (const k of ['motto', 'foot', 'avatar_color']) data[k] = data[k]?.trim() || null
@@ -229,9 +304,43 @@ export function groups() {
  <button class="danger" data-op="remove" data-id="${s.user.id}">Esci dal gruppo</button></section>`
       : '<p>Crea il primo gruppo o usa un invito degli amici.</p>'
   }
+ ${g && s.members.length > 1 ? `<details class="card block" id="peers"><summary class="line">Vota i compagni<small>Anonimo: si vede solo la media, quando i voti sono almeno due</small></summary><div id="peer-list"><p class="inset muted">Caricamento…</p></div></details>` : ''}
  <div id="links"></div><form id="new" class="card">${field('Nome del nuovo gruppo', 'name', 'text', '', 'required minlength="2" maxlength="60"')}<button class="primary">Crea gruppo</button></form>
  <form id="join" class="card">${field('Codice invito', 'code')}<button>Entra nel gruppo</button></form>`
   if (s.admin) task(linkPanel)
+  on(
+    '#peers',
+    async (el) => {
+      if (!el.open || el.dataset.ready) return
+      el.dataset.ready = '1'
+      const given = Object.fromEntries(
+        (await result(db.from('peer_ratings').select('rated_id,rating'))).map((r) => [
+          r.rated_id,
+          r.rating,
+        ]),
+      )
+      $('#peer-list').innerHTML = s.members
+        .filter((m) => m.user_id !== s.user.id)
+        .map(
+          (m) =>
+            `<div class="person row">${avatar(m.profiles)}<div class="grow">${esc(m.profiles.nickname)}</div>
+ <label class="rate">Voto<select data-peer="${m.user_id}" aria-label="Il tuo voto a ${esc(m.profiles.nickname)}">${options({ '': '–', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' }, given[m.user_id] ?? '')}</select></label></div>`,
+        )
+        .join('')
+      on(
+        '[data-peer]',
+        async (sel) => {
+          await rpc('rate_teammate', {
+            p_user: sel.dataset.peer,
+            p_rating: sel.value ? Number(sel.value) : null,
+          })
+          toast('Voto salvato')
+        },
+        'change',
+      )
+    },
+    'toggle',
+  )
   on('#copy', async () => {
     await navigator.clipboard.writeText(SITE_URL + '?invito=' + g.invite_code)
     toast('Link copiato')

@@ -330,7 +330,13 @@ export async function detail(id, section = 'riepilogo') {
   $('main').innerHTML = `${
     compact
       ? `<div class="compact row">${back}<span class="grow">${section === 'squadre' ? 'Squadre' : 'Turni in porta'}</span><span id="modules" class="mono muted"></span></div>`
-      : `<div class="split title-row">${back}</div>
+      : `<div class="split title-row">${back}${
+          manager && open(m)
+            ? `<details class="menu"><summary class="btn square" aria-label="Altre azioni">${icon('ellipsis', 18)}</summary>
+ <div class="menu-list"><a href="#modifica/${m.id}">${icon('pencil', 18)} Modifica orario o campo</a>
+ <button id="cancel" class="danger">${icon('x', 18)} Annulla partita</button></div></details>`
+            : ''
+        }</div>
  <section><p class="sub">${day[0].toUpperCase() + day.slice(1)} · ${time(start)}–${time(end)}</p>
  <h1>${esc(m.field_name)}</h1><div class="chips"><span>Calcio a ${m.format}</span>${m.price_per_person ? `<span>${money(m.price_per_person)} a testa</span>` : ''}<span>Chiari vs Scuri</span>${open(m) ? '' : `<span>${m.status === 'cancelled' ? 'Annullata' : m.status === 'played' ? 'Giocata' : 'Iscrizioni chiuse'}</span>`}</div>${arrival(m) ? `<p class="arrival">${icon('map-pin', 17)}<strong>${esc(arrival(m))}</strong></p>` : ''}</section>`
   }
@@ -341,6 +347,12 @@ export async function detail(id, section = 'riepilogo') {
    )
    .join('')}</div>
  <div id="panel" class="stack appear"></div>`
+  on('#cancel', async () => {
+    if (confirm('Annullare la partita e avvisare gli iscritti?')) {
+      await rpc('change_match', { p_match: m.id, p_start: null, p_field: null })
+      await s.render()
+    }
+  })
   const active = $('.tabs .active')
   if (active) {
     const tabs = active.parentNode

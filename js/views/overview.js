@@ -49,8 +49,23 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
  <button class="primary">${arrival(m) ? 'Aggiorna e avvisa' : 'Salva e avvisa'}</button>
  ${arrival(m) ? `<button type="button" id="resend">${icon('bell', 18)} Invia di nuovo il promemoria</button>${m.arrival_sent_at ? `<small>Ultimo avviso alle ${new Date(m.arrival_sent_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} a tutti gli iscritti, te compreso.</small>` : ''}` : ''}</form>`
       : ''
+  const faces = confirmed
+    .slice(0, 12)
+    .map((p) => avatar(p.profiles, p.guest_id))
+    .join('')
+  const payLink = m.payment_url?.startsWith('https://')
+  const mine = me && ['confirmed', 'needs_reconfirm'].includes(me.status) && cost
   $('#panel').innerHTML =
     `<div id="changes"></div>${rsvp(m, me, confirmed, waiting)}${today ? onSite : ''}
+ <a class="card who" href="#partita/${m.id}/iscritti"><div class="split"><strong>Chi viene · ${n}/${m.capacity}</strong>${icon('next', 18)}</div>
+ ${n ? `<div class="faces">${faces}${n > 12 ? `<span class="avatar more">+${n - 12}</span>` : ''}</div>` : '<small>Ancora nessuno: rompi il ghiaccio.</small>'}</a>
+ ${
+   mine
+     ? `<section class="card my-quota"><div class="split"><div><strong>La tua quota${quota ? ' · ' + money(quota) : ''}</strong><small>${me.paid ? (me.verified ? 'Pagata e verificata' : 'Segnata come pagata') : 'Da pagare'}</small></div>
+ <label class="switch-label"><span class="sr-only">Ho pagato</span><input id="paid" type="checkbox" ${me.paid ? 'checked' : ''}></label></div>
+ ${payLink && !me.paid ? `<a class="btn primary" target="_blank" rel="noopener noreferrer" href="${esc(m.payment_url)}">Paga la quota ${icon('external-link', 16)}</a>` : ''}</section>`
+     : ''
+ }
  <section class="card block"><div class="inset">
  <h2>Organizzazione</h2>
  <div class="kpis"><div>${n}<span>/${m.capacity}</span><small>presenti</small></div>
@@ -58,14 +73,13 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
  <div>${cost ? paid.length : '–'}<span>${cost ? '/' + n : ''}</span><small>hanno pagato</small></div></div>
  <div class="meter"><div style="width:${bar(n)}"></div><div style="width:${bar(paid.length)}"></div></div>
  <small class="counts">${free} ${free === 1 ? 'libero' : 'liberi'} · ${waiting.length} in attesa · ${missing} da riconfermare</small></div>
- ${quota ? `<div class="split line"><div>Incassati<small>${money(paid.length * quota)} su ${money(n * quota)}</small></div><span class="pill ${due.length ? 'warn' : 'good'}">${due.length ? money(due.length * quota) + ' da incassare' : n ? 'Tutto pagato' : 'Nessuna quota'}</span></div>` : ''}</section>
- ${cost && due.length ? `<section class="card block"><h2>Da pagare</h2>${due.map(payment).join('')}</section>` : ''}
- ${!cost && guests.length ? `<section class="card block"><h2>Esterni</h2>${guests.map((p) => personRow(p, invitation(p))).join('')}</section>` : ''}
+ ${quota ? `<div class="split line"><div>Incassati<small>${money(paid.length * quota)} su ${money(n * quota)}</small></div><span class="pill ${due.length ? 'warn' : 'good'}">${due.length ? money(due.length * quota) + ' da incassare' : n ? 'Tutto pagato' : 'Nessuna quota'}</span></div>` : ''}
+ ${cost && due.length ? `<h3 class="sub-head">Da pagare · ${due.length}</h3>${due.map(payment).join('')}` : ''}
+ ${cost && paid.length ? `<details><summary class="line sub-head">Hanno pagato · ${paid.length}</summary>${paid.map(payment).join('')}</details>` : ''}
+ ${!cost && guests.length ? `<h3 class="sub-head">Esterni</h3>${guests.map((p) => personRow(p, invitation(p))).join('')}` : ''}
+ ${cost && guests.length ? '<small class="inset">Per ogni esterno la quota la incassa chi lo ha invitato.</small>' : ''}
+ ${cost && can && due.some((p) => p.user_id) ? `<div class="inset"><button id="remind" class="grow">${icon('bell', 18)} Sollecita chi non ha pagato</button></div>` : ''}</section>
  ${can && open(m) ? guestButton : ''}
- ${cost && paid.length ? `<details class="card block"><summary class="line">Hanno pagato · ${paid.length}</summary>${paid.map(payment).join('')}</details>` : ''}
- ${cost && guests.length ? '<small>Per ogni esterno la quota la incassa chi lo ha invitato.</small>' : ''}
- ${cost && can && due.some((p) => p.user_id) ? '<button id="remind">Sollecita chi non ha pagato</button>' : ''}
- ${m.payment_url?.startsWith('https://') ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(m.payment_url)}">Paga la quota</a>` : ''}
  <section class="card block"><h2>Stato della partita</h2>
  <label class="split line">Campo prenotato<input id="book" type="checkbox" ${can ? '' : 'disabled'} ${m.field_booked ? 'checked' : ''}></label>
  ${check('squadre', 'Squadre fatte', ready(confirmed))}
@@ -93,6 +107,14 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
     toast(sent ? `Avvisati ${sent} ${sent === 1 ? 'giocatore' : 'giocatori'}` : 'Salvato')
     await s.render()
   })
+  on(
+    '#paid',
+    async (el) => {
+      await rpc('payment', { p_match: m.id, p_user: s.user.id, p_paid: el.checked })
+      await s.render()
+    },
+    'change',
+  )
   on('#resend', async () => {
     const sent = await rpc('resend_arrival', { p_match: m.id })
     toast(`Promemoria inviato a ${sent} ${sent === 1 ? 'giocatore' : 'giocatori'}`)

@@ -2,7 +2,9 @@ import { teams, icon, cached } from '../core.js'
 import { state as s, $, esc, field, options, submit, on, rpc, toast } from '../core.js'
 export async function score({ m, manager, confirmed }) {
   const can =
-    manager && m.status !== 'cancelled' && Date.now() >= Date.parse(m.starts_at) + m.duration_min * 60000
+    manager &&
+    m.status !== 'cancelled' &&
+    Date.now() >= Date.parse(m.starts_at) + m.duration_min * 60000
   const events = m.match_events
   const names = Object.fromEntries(
     confirmed
@@ -42,7 +44,9 @@ export async function score({ m, manager, confirmed }) {
   $('#events').onclick = (e) => e.target.closest('button')?.closest('fieldset').remove()
   submit('#score', async ({ score_a, score_b }) => {
     const rows = Array.from(document.querySelectorAll('fieldset'), (el) =>
-      Object.fromEntries(Array.from(el.querySelectorAll('[name]'), (x) => [x.name, x.value || null])),
+      Object.fromEntries(
+        Array.from(el.querySelectorAll('[name]'), (x) => [x.name, x.value || null]),
+      ),
     )
     await rpc('record_result', {
       p_match: m.id,

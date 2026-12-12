@@ -10,7 +10,12 @@ export async function watch() {
         .channel('inbox')
         .on(
           'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + uid },
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'notifications',
+            filter: 'user_id=eq.' + uid,
+          },
           () => task(watch),
         )
         .subscribe()
@@ -66,9 +71,11 @@ export async function controls(m, me, manager, open) {
   }
   if (!manager) return
   const host = $('#controls')
-  host.innerHTML = `${open ? `<a class="btn" href="#modifica/${m.id}">Modifica orario o campo</a><button class="danger" id="cancel">Annulla partita</button>` : ''}`
+  host.innerHTML = ''
   task(async () => {
-    const log = await cached('game:withdrawals:' + m.id, () => rpc('withdrawal_log', { p_match: m.id }))
+    const log = await cached('game:withdrawals:' + m.id, () =>
+      rpc('withdrawal_log', { p_match: m.id }),
+    )
     if (host.isConnected && log.length)
       host.insertAdjacentHTML(
         'beforeend',
@@ -80,11 +87,5 @@ export async function controls(m, me, manager, open) {
             )
             .join(''),
       )
-  })
-  on('#cancel', async () => {
-    if (confirm('Annullare la partita e avvisare gli iscritti?')) {
-      await rpc('change_match', { p_match: m.id, p_start: null, p_field: null })
-      await s.render()
-    }
   })
 }

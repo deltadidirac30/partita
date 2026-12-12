@@ -1,14 +1,8 @@
 import { db, icon, state as s, $, result, rpc, toast, on, task, SUPABASE_URL } from './core.js'
+// Si possono silenziare solo gli avvisi secondari: convocazioni, modifiche, campo e
+// spogliatoio, posti, promemoria e solleciti arrivano sempre.
 const types = {
-  payment_due: 'Solleciti della quota',
   keeper_draw: 'Sorteggio dei portieri',
-  match_created: 'Nuove partite',
-  match_changed: 'Modifiche e riconferme',
-  match_cancelled: 'Annullamenti',
-  spot_free: 'Posti liberi',
-  promoted_from_waitlist: 'Promozione dalla lista',
-  match_full: 'Partita al completo',
-  reminder: 'Promemoria',
   lineup_ready: 'Squadre pronte',
   result: 'Risultati',
 }
@@ -67,7 +61,9 @@ if ('serviceWorker' in navigator) {
           })
       }
       check()
-      reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', check))
+      reg.addEventListener('updatefound', () =>
+        reg.installing?.addEventListener('statechange', check),
+      )
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && navigator.onLine) reg.update().catch(() => {})
       })
@@ -105,27 +101,32 @@ async function subscribe() {
 }
 export async function preferences() {
   const host = $('#preferences')
-  const pref = await result(db.from('preferences').select('*').eq('user_id', s.user.id).maybeSingle())
+  const pref = await result(
+    db.from('preferences').select('*').eq('user_id', s.user.id).maybeSingle(),
+  )
   const sub = await current()
   const active =
     sub &&
-    (await result(db.from('push_subscriptions').select('id').eq('endpoint', sub.endpoint).maybeSingle()))
+    (await result(
+      db.from('push_subscriptions').select('id').eq('endpoint', sub.endpoint).maybeSingle(),
+    ))
   const denied = window.Notification?.permission === 'denied'
   const supported = 'PushManager' in window && 'Notification' in window && (!ios || installed)
   if (!host || !host.isConnected) return
   $('#preferences').innerHTML = `<section class="card"><h2>App e notifiche</h2>
  ${installed ? '' : `<button id="install">Installa l’app</button>${ios ? '<p>In Safari tocca Condividi → Aggiungi alla schermata Home.</p>' : ''}`}
  <small>Su iPhone le push funzionano dalla Home con iOS 16.4 o successivo.</small>
- ${denied ? '<p>Permesso negato. Abilita le notifiche nelle impostazioni del sito o dell’app.</p>' : supported ? `<button class="primary" id="push">${active ? 'Disattiva su questo dispositivo' : 'Attiva le notifiche su questo dispositivo'}</button>` : '<p>Push non disponibili in questo browser.</p>'}
+ ${denied ? '<p>Permesso negato. Abilita le notifiche nelle impostazioni del sito o dell’app.</p>' : supported ? (active ? `<p class="positive">${'Notifiche attive su questo dispositivo'}</p>` : `<button class="primary" id="push">Attiva le notifiche su questo dispositivo</button>`) : '<p>Push non disponibili in questo browser.</p>'}
  ${Object.entries(types)
    .map(
      ([k, label]) =>
        `<label class="row"><input type="checkbox" value="${k}" ${pref?.muted.includes(k) ? '' : 'checked'}>${label}</label>`,
    )
-   .join('')}</section>`
+   .join('')}
+ <small>Convocazioni, modifiche, campo e spogliatoio, posti liberi, promemoria e solleciti arrivano sempre: sono quelli che servono per non perdersi la partita.</small></section>`
   on('#install', install)
   on('#push', async () => {
-    await (active ? s.unsubscribe() : subscribe())
+    await subscribe()
     await preferences()
   })
   on(

@@ -8,7 +8,10 @@ export async function keeper({ m, confirmed, manager }) {
   const turns = m.goalkeeper_turns
   const start = Date.parse(m.starts_at)
   const time = (min) =>
-    new Date(start + min * 60000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+    new Date(start + min * 60000).toLocaleTimeString('it-IT', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })
   const name = (team, i) => {
     const id = turns.find((t) => t.team === team && t.turn_index === i)?.player_id
     return esc(confirmed.find((p) => p.id === id)?.profiles?.nickname || '—')
@@ -118,7 +121,9 @@ export async function keeper({ m, confirmed, manager }) {
       return
     }
     const left =
-      elapsed < 0 ? -elapsed : Math.min((index + 1) * m.gk_rotation_min, m.duration_min) * 60 - elapsed
+      elapsed < 0
+        ? -elapsed
+        : Math.min((index + 1) * m.gk_rotation_min, m.duration_min) * 60 - elapsed
     if (prev !== index && prev >= 0) {
       navigator.vibrate?.([300, 120, 300])
       if (audio) {

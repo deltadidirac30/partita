@@ -41,6 +41,7 @@ export async function rpc(name, args) {
       'withdrawal_log',
       'reserve_search',
       'save_push_subscription',
+      'peer_scores',
     ].includes(name)
   )
     invalidate('game:')
@@ -106,7 +107,9 @@ const pictures = new Map(
   ]),
 )
 export const avatar = (p, guest = false) =>
-  `<span class="avatar ${guest ? 'external' : ''} ${p?.avatar_color ? 'tone-' + esc(p.avatar_color) : ''}">${pictures.has(p?.avatar) ? icon(pictures.get(p.avatar), 18) : esc(initials(p?.nickname))}</span>`
+  p?.photo_url?.startsWith('https://')
+    ? `<span class="avatar photo"><img src="${esc(p.photo_url)}" alt="" loading="lazy" decoding="async"></span>`
+    : `<span class="avatar ${guest ? 'external' : ''} ${p?.avatar_color ? 'tone-' + esc(p.avatar_color) : ''}">${pictures.has(p?.avatar) ? icon(pictures.get(p.avatar), 18) : esc(initials(p?.nickname))}</span>`
 export const brand =
   '<a class="brand" href="#partite"><img src="icons/mark.svg" alt=""><span>Partita</span></a>'
 export const go = (hash) => {
@@ -182,13 +185,28 @@ export function arrival(m) {
     .filter(Boolean)
     .join(' · ')
 }
-// Voto (media delle sei voci) dei compagni visibili: id utente → voto.
+// Media dei voti dati dai compagni (solo con almeno due voti): id → { avg, n }.
+export const peerScores = () => cached('game:peers', () => rpc('peer_scores', {}))
+// Voto di ogni compagno visibile: id → voto. È la media tra autovoto (sei voci)
+// e voto dei compagni; se c'è solo uno dei due vale quello.
 export const skillsOf = (group) =>
-  cached('game:skills:' + group, async () =>
-    Object.fromEntries(
-      (await result(db.from('skills').select('user_id,overall'))).map((r) => [
-        r.user_id,
-        Number(r.overall),
-      ]),
-    ),
-  )
+  cached('game:skills:' + group, async () => {
+    const [rows, peers] = await Promise.all([
+      result(db.from('skills').select('user_id,overall')),
+      peerScores(),
+    ])
+    const own = Object.fromEntries(rows.map((r) => [r.user_id, Number(r.overall)]))
+    const ids = new Set([...Object.keys(own), ...Object.keys(peers)])
+    return Object.fromEntries(
+      [...ids].map((id) => {
+        const a = own[id],
+          b = peers[id]?.avg
+        return [id, a != null && b != null ? (a + Number(b)) / 2 : (a ?? Number(b))]
+      }),
+    )
+  })
+// Un menu ⋯ aperto si chiude toccando altrove.
+document.addEventListener('click', (e) => {
+  const open = document.querySelector('details.menu[open]')
+  if (open && !open.contains(e.target)) open.open = false
+})

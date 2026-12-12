@@ -1333,3 +1333,226 @@ details#arrival-later > summary {
     color: #0f1110;
   }
 }
+
+/* Revisione: riepilogo, menu, squadre, profilo ------------------------------------ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.quiet {
+  background: transparent;
+  border: 0;
+  min-height: 36px;
+  padding: 4px 0;
+  justify-self: start;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 14px;
+}
+.who {
+  text-decoration: none;
+  color: var(--ink);
+  gap: 12px;
+}
+.who .split {
+  padding: 0;
+  min-height: 0;
+}
+.faces {
+  display: flex;
+  flex-wrap: wrap;
+  padding-left: 8px;
+}
+.faces .avatar {
+  width: 36px;
+  height: 36px;
+  margin-left: -8px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.avatar.more {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.avatar.photo {
+  overflow: hidden;
+  padding: 0;
+}
+.avatar.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.my-quota .split {
+  padding: 0;
+  min-height: 0;
+}
+.my-quota strong {
+  display: block;
+}
+.my-quota small {
+  color: var(--ink-2);
+}
+.sub-head {
+  padding: 14px 15px 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+  border-top: 1px solid var(--line);
+}
+summary.sub-head {
+  padding: 12px 15px;
+}
+.title-row {
+  padding: 0;
+  min-height: 0;
+}
+.menu {
+  position: relative;
+}
+.menu > summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+.menu > summary:after {
+  display: none;
+}
+.menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 240px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+  padding: 6px;
+  display: grid;
+}
+.menu-list > * {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  text-align: left;
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 15px;
+  text-decoration: none;
+}
+.menu-list > .danger {
+  color: var(--bad);
+}
+.modules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.modules > div {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.modules .segments span {
+  min-height: 34px;
+  font-size: 12.5px;
+  font-family: Mono, monospace;
+}
+.modules .segments input {
+  min-height: 34px;
+}
+.balance {
+  display: grid;
+  gap: 6px;
+  padding: 0 2px;
+}
+.balance > .split {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.balance > .split strong {
+  font-size: 14px;
+  text-align: center;
+}
+.balance .scale {
+  height: 6px;
+  border-radius: 3px;
+}
+.balance small {
+  text-align: center;
+}
+.hint {
+  text-align: center;
+}
+.action-bar {
+  position: sticky;
+  bottom: calc(var(--nav) + 10px);
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+}
+.action-bar button {
+  min-height: 48px;
+}
+.season .split {
+  padding: 0;
+  min-height: 0;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px 6px;
+}
+.numbers strong {
+  display: block;
+  font-size: 24px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.numbers small {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.prize {
+  gap: 6px;
+}
+.overall .peer {
+  margin-top: 8px;
+  font-size: 22px;
+  color: var(--accent);
+}
+.balance > strong {
+  text-align: center;
+  font-size: 14px;
+}
+.balance .bar-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}

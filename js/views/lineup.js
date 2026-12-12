@@ -58,11 +58,12 @@ function equilibrium(players) {
         ? 'Leggero vantaggio ' + lead
         : 'Squilibrate · più forti i ' + lead
   const missing = players.filter((p) => p.team && p.vote == null).length
-  return `<section class="card balance ${gap <= 2.5 ? 'even' : gap <= 6 ? 'close' : 'off'}">
- <div class="split"><strong>${verdict}</strong>${team('A').length !== team('B').length ? `<span class="mono">${team('A').length} contro ${team('B').length}</span>` : ''}</div>
+  const tone = gap <= 2.5 ? 'even' : gap <= 6 ? 'close' : 'off'
+  return `<div class="balance ${tone}"><strong>${verdict}</strong>
+ <div class="bar-row"><span class="team"><i class="dot A"></i>${Math.round(share)}%</span>
  <div class="scale" role="img" aria-label="Chiari ${Math.round(share)}%, Scuri ${Math.round(100 - share)}%"><div style="width:${share}%"></div><i></i></div>
- <div class="split legend"><span class="team"><i class="dot A"></i>Chiari ${Math.round(share)}%</span><span class="team">Scuri ${Math.round(100 - share)}%<i class="dot B"></i></span></div>
- ${missing ? `<small>${missing} ${missing === 1 ? 'giocatore senza voto conta' : 'giocatori senza voto contano'} come la media.</small>` : ''}</section>`
+ <span class="team">${Math.round(100 - share)}%<i class="dot B"></i></span></div>
+ ${missing || team('A').length !== team('B').length ? `<small>${[team('A').length !== team('B').length ? `${team('A').length} contro ${team('B').length}` : '', missing ? `${missing} senza voto ${missing === 1 ? 'conta' : 'contano'} come la media` : ''].filter(Boolean).join(' · ')}</small>` : ''}</div>`
 }
 function balance(players, ratings) {
   let best = Infinity,
@@ -233,29 +234,34 @@ export async function lineup({ m, confirmed, manager }) {
     balance(players, await ratings())
     reset()
   }
+  let manual = false
   function draw(landed) {
     const labels = sides.map((t) => formations[t]).join(' · ')
     $('#modules').textContent = labels
-    $('#panel').innerHTML =
-      `${equilibrium(players) || `<div class="legend split">${sides.map((t) => `<span class="team"><i class="dot ${t}"></i>${teams[t]}</span>`).join('')}</div>`}
+    $('#panel').innerHTML = `${
+      can
+        ? `<div class="modules">${sides.map((t) => `<div><span class="team"><i class="dot ${t}"></i>${teams[t]}</span>${segments('formation-' + t, presets[m.format], formations[t], 'Modulo ' + teams[t])}</div>`).join('')}</div>`
+        : ''
+    }
+ ${equilibrium(players) || `<div class="legend split">${sides.map((t) => `<span class="team"><i class="dot ${t}"></i>${teams[t]}</span>`).join('')}</div>`}
  <div class="pitch ${can ? 'editable' : ''}">${art(m, players)}</div>
- ${can ? '<div class="row"><button id="auto" class="grow">Bilancia</button><button id="lineup" class="primary grow">Salva e avvisa</button></div>' : ''}
+ ${can ? '<small class="hint">Trascina un giocatore oltre metà campo per cambiarlo di squadra. Il salvataggio azzera i turni in porta.</small>' : ''}
  <button id="share">${icon('share', 18)} Condividi formazione</button>
  ${
    can
-     ? `<section class="card"><h2>Moduli</h2>${sides.map((t) => `<div class="mono">${teams[t]}${segments('formation-' + t, presets[m.format], formations[t], teams[t])}</div>`).join('')}
- <small>Trascina un giocatore oltre metà campo per cambiare squadra. Il salvataggio azzera i turni in porta.</small></section>`
-     : ''
- }
- <section class="card block">${players
-   .map((p) =>
-     can
-       ? `<details><summary class="line"><span class="team"><i class="dot ${p.team}"></i>${esc(p.name)}</span><span class="mono">${esc(p.role)} · ${vote(p.vote)}</span></summary>
+     ? `<details class="card block" id="manual" ${manual ? 'open' : ''}><summary class="line">Modifica a mano</summary>${players
+         .map(
+           (
+             p,
+           ) => `<details><summary class="line"><span class="team"><i class="dot ${p.team}"></i>${esc(p.name)}</span><span class="mono">${esc(p.role)} · ${vote(p.vote)}</span></summary>
  <div class="picker">${segments('team-' + p.id, teams, p.team, 'Squadra di ' + p.name)}
- ${segments('role-' + p.id, Object.keys(roleNames), p.role, 'Ruolo di ' + p.name)}</div></details>`
-       : `<div class="line split">${esc(p.name)}<span>${teams[p.team] || 'Da assegnare'} · ${esc(p.role)}</span></div>`,
-   )
-   .join('')}</section>`
+ ${segments('role-' + p.id, Object.keys(roleNames), p.role, 'Ruolo di ' + p.name)}</div></details>`,
+         )
+         .join('')}</details>
+ <div class="action-bar"><button id="auto" class="grow">Bilancia</button><button id="lineup" class="primary grow">Salva e avvisa</button></div>`
+     : ''
+ }`
+    $('#manual')?.addEventListener('toggle', (e) => (manual = e.target.open))
     on('#share', () => share(art(m, players), height(m)))
     if (!can) return
     if (landed) document.querySelector(`[data-player="${landed}"]`)?.classList.add('landed')
