@@ -1,19 +1,7 @@
 import { invitation, guestActions, guestButton } from './guests.js'
-import {
-  $,
-  state as s,
-  esc,
-  on,
-  submit,
-  avatar,
-  icon,
-  rpc,
-  toast,
-  arrival,
-  SITE_URL,
-} from '../core.js'
+import { $, state as s, esc, on, submit, avatar, icon, rpc, toast, arrival } from '../core.js'
 import { controls } from './alerts.js'
-import { open } from './matches.js'
+import { open, rsvp, answer } from './matches.js'
 
 export const money = (n) =>
   Number(n || 0).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' €'
@@ -61,7 +49,8 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
  <button class="primary">${arrival(m) ? 'Aggiorna e avvisa' : 'Salva e avvisa'}</button>
  ${arrival(m) ? `<button type="button" id="resend">${icon('bell', 18)} Invia di nuovo il promemoria</button>${m.arrival_sent_at ? `<small>Ultimo avviso alle ${new Date(m.arrival_sent_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} a tutti gli iscritti, te compreso.</small>` : ''}` : ''}</form>`
       : ''
-  $('#panel').innerHTML = `<div id="changes"></div>${today ? onSite : ''}
+  $('#panel').innerHTML =
+    `<div id="changes"></div>${rsvp(m, me, confirmed, waiting)}${today ? onSite : ''}
  <section class="card block"><div class="inset">
  <h2>Organizzazione</h2>
  <div class="kpis"><div>${n}<span>/${m.capacity}</span><small>presenti</small></div>
@@ -70,10 +59,9 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
  <div class="meter"><div style="width:${bar(n)}"></div><div style="width:${bar(paid.length)}"></div></div>
  <small class="counts">${free} ${free === 1 ? 'libero' : 'liberi'} · ${waiting.length} in attesa · ${missing} da riconfermare</small></div>
  ${quota ? `<div class="split line"><div>Incassati<small>${money(paid.length * quota)} su ${money(n * quota)}</small></div><span class="pill ${due.length ? 'warn' : 'good'}">${due.length ? money(due.length * quota) + ' da incassare' : n ? 'Tutto pagato' : 'Nessuna quota'}</span></div>` : ''}</section>
- ${open(m) && (!me || me.status === 'waitlist') ? `<a class="btn primary" href="#partita/${m.id}/iscritti">${me ? 'Lista d’attesa · ' + (waiting.indexOf(me) + 1) + '° posto' : 'Conferma la presenza'}</a>` : ''}
  ${cost && due.length ? `<section class="card block"><h2>Da pagare</h2>${due.map(payment).join('')}</section>` : ''}
  ${!cost && guests.length ? `<section class="card block"><h2>Esterni</h2>${guests.map((p) => personRow(p, invitation(p))).join('')}</section>` : ''}
- ${can ? `<div class="row actions">${open(m) ? guestButton : ''}<button class="primary grow" id="copy-match">Copia per WhatsApp</button></div>` : ''}
+ ${can && open(m) ? guestButton : ''}
  ${cost && paid.length ? `<details class="card block"><summary class="line">Hanno pagato · ${paid.length}</summary>${paid.map(payment).join('')}</details>` : ''}
  ${cost && guests.length ? '<small>Per ogni esterno la quota la incassa chi lo ha invitato.</small>' : ''}
  ${cost && can && due.some((p) => p.user_id) ? '<button id="remind">Sollecita chi non ha pagato</button>' : ''}
@@ -130,25 +118,12 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
     if (confirm('Inviare un sollecito solo agli iscritti con quota da pagare?'))
       return manage('remind')
   })
-  async function share(native) {
-    const start = new Date(m.starts_at)
-    const day = start.toLocaleDateString('it-IT', {
-      weekday: 'long',
-      day: '2-digit',
-      month: '2-digit',
-    })
-    const text = `${day[0].toUpperCase() + day.slice(1)} ore ${start.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} — ${m.field_name}${arrival(m) ? ' (' + arrival(m) + ')' : ''} — siamo ${n}/${m.capacity}, ${free ? (free === 1 ? 'manca 1' : 'mancano ' + free) : 'al completo'}${cost ? ' — quota ' + money(quota) + ' (pagato ' + paid.length + '/' + n + ')' : ''}: ${SITE_URL}#partita/${m.id}`
-    if (native && navigator.share)
-      try {
-        return await navigator.share({ text })
-      } catch (e) {
-        if (e.name === 'AbortError') return
-      }
-    await navigator.clipboard.writeText(text)
-    toast('Testo copiato per WhatsApp')
-  }
-  on('#copy-match', () => share(false))
-  on('#share-match', () => share(true))
+  on('#yes', () => answer(m, 'join_match'))
+  on('#no', () => answer(m, 'leave_match'))
+  on('#leave', () => {
+    if (confirm(me?.status === 'confirmed' ? 'Liberi il tuo posto?' : 'Esci dalla lista d’attesa?'))
+      return answer(m, 'leave_match')
+  })
   if (can && open(m)) guestActions(m, [...confirmed, ...waiting])
   await controls(m, me, manager, open(m))
 }

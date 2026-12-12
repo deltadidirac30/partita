@@ -1245,3 +1245,91 @@ body:has(.login) .banner {
 details#arrival-later > summary {
   padding: 0;
 }
+
+/* Ci sono / Non ci sono -------------------------------------------------------- */
+.rsvp {
+  gap: 12px;
+}
+.rsvp h2 {
+  font-size: 20px;
+}
+.rsvp .choice {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 8px;
+}
+.rsvp .choice button {
+  min-height: 60px;
+  font-size: 17px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px;
+}
+.rsvp .yes {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.rsvp .nope {
+  border: 1.5px solid var(--ink);
+}
+.rsvp .choice:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+.rsvp .badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-weight: 600;
+  font-size: 15px;
+}
+.rsvp strong {
+  display: block;
+  font-size: 18px;
+}
+.rsvp small {
+  color: var(--ink-2);
+}
+.rsvp.done {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.rsvp.done .badge {
+  background: var(--accent);
+  color: #fff;
+}
+.rsvp.queue {
+  background: var(--warn-soft);
+  border-color: transparent;
+}
+.rsvp.queue .badge {
+  background: var(--warn);
+  color: #fff;
+}
+.rsvp .quiet {
+  background: transparent;
+  border: 0;
+  min-height: 36px;
+  padding: 4px 0;
+  justify-self: start;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 14px;
+}
+:root[data-theme='dark'] .rsvp .yes,
+:root[data-theme='dark'] .rsvp.done .badge {
+  color: #0f1110;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .rsvp .yes,
+  :root:not([data-theme='light']) .rsvp.done .badge {
+    color: #0f1110;
+  }
+}

@@ -326,15 +326,11 @@ export async function detail(id, section = 'riepilogo') {
   const time = (d) => d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
   const compact = section === 'squadre' || section === 'porta'
   const back = `<a class="btn square" aria-label="Indietro" href="${compact ? '#partita/' + id : '#partite'}">${icon('chevron-left', 18)}</a>`
-  const share =
-    manager && section === 'riepilogo' && m.status !== 'cancelled'
-      ? `<button class="square" aria-label="Condividi" id="share-match">${icon('share', 18)}</button>`
-      : ''
   $('main').className = 'match'
   $('main').innerHTML = `${
     compact
       ? `<div class="compact row">${back}<span class="grow">${section === 'squadre' ? 'Squadre' : 'Turni in porta'}</span><span id="modules" class="mono muted"></span></div>`
-      : `<div class="split title-row">${back}${share}</div>
+      : `<div class="split title-row">${back}</div>
  <section><p class="sub">${day[0].toUpperCase() + day.slice(1)} · ${time(start)}–${time(end)}</p>
  <h1>${esc(m.field_name)}</h1><div class="chips"><span>Calcio a ${m.format}</span>${m.price_per_person ? `<span>${money(m.price_per_person)} a testa</span>` : ''}<span>Chiari vs Scuri</span>${open(m) ? '' : `<span>${m.status === 'cancelled' ? 'Annullata' : m.status === 'played' ? 'Giocata' : 'Iscrizioni chiuse'}</span>`}</div>${arrival(m) ? `<p class="arrival">${icon('map-pin', 17)}<strong>${esc(arrival(m))}</strong></p>` : ''}</section>`
   }
@@ -367,6 +363,28 @@ export async function detail(id, section = 'riepilogo') {
       dispose?.()
     }
   }
+}
+// La domanda principale della partita: ci sei o no? Sempre in cima e grande.
+export function rsvp(m, me, confirmed, waiting) {
+  if (!open(m) || me?.status === 'needs_reconfirm') return ''
+  const when = new Date(m.starts_at)
+  const day = when.toLocaleDateString('it-IT', { weekday: 'long' })
+  const hour = when.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+  const free = m.capacity - confirmed.length
+  const seats = `${confirmed.length}/${m.capacity} · ${free > 0 ? (free === 1 ? '1 posto libero' : free + ' posti liberi') : 'al completo'}`
+  const status = me?.status
+  if (status === 'confirmed')
+    return `<section class="card rsvp done"><div class="row"><span class="badge">${icon('check', 22)}</span>
+ <div class="grow"><strong>Ci sei</strong><small>Il posto è tuo · ${seats}</small></div></div>
+ <button id="leave" class="quiet">Non posso più venire</button></section>`
+  if (status === 'waitlist')
+    return `<section class="card rsvp queue"><div class="row"><span class="badge">${waiting.indexOf(me) + 1}°</span>
+ <div class="grow"><strong>Sei in lista d’attesa</strong><small>Se si libera un posto entri in automatico · ${seats}</small></div></div>
+ <button id="leave" class="quiet">Esci dalla lista</button></section>`
+  return `<section class="card rsvp ask"><h2>${status === 'declined' ? 'Hai detto di no' : `Ci sei ${day} alle ${hour}?`}</h2>
+ <div class="choice"><button id="yes" class="yes">${icon('check', 22)}${free > 0 ? 'Ci sono' : 'Mettimi in lista'}</button>
+ ${status === 'declined' ? '' : `<button id="no" class="nope">${icon('x', 22)}Non ci sono</button>`}</div>
+ <small>${seats}</small></section>`
 }
 export async function answer(m, action) {
   const response = await rpc(action, { p_match: m.id })
@@ -403,10 +421,10 @@ async function players({ m, confirmed, waiting, me, manager }) {
     )
   }
   $('#panel').innerHTML =
-    `<div id="changes" class="stack"></div><section class="card"><div class="big">${confirmed.length}/${m.capacity} posti</div>
+    `<div id="changes" class="stack"></div>${rsvp(m, me, confirmed, waiting)}<section class="card"><div class="big">${confirmed.length}/${m.capacity} posti</div>
  <progress aria-label="Posti occupati" value="${confirmed.length}" max="${m.capacity}"></progress>
- ${me?.status === 'waitlist' ? `<strong>Sei ${waiting.indexOf(me) + 1}° in lista d’attesa</strong>` : ''}
- ${open(m) && me?.status !== 'needs_reconfirm' ? `<div class="row"><button aria-pressed="${me?.status === 'confirmed'}" id="yes" class="primary grow">Ci sono${me?.status === 'confirmed' ? icon('check', 16) : ''}</button><button aria-pressed="${me?.status === 'declined'}" id="no" class="grow">Non ci sono${me?.status === 'declined' ? icon('check', 16) : ''}</button></div>` : ''}
+ 
+ 
  </section><section class="card block"><h2>Giocatori · ${confirmed.length}</h2>${confirmed.map(row).join('') || '<p class="inset muted">Nessun posto confermato.</p>'}${waiting.length ? '<h2>Lista d’attesa</h2>' + waiting.map(row).join('') : ''}</section>
  ${manager && open(m) ? guestButton : ''}<section class="card"><h2>Info partita</h2><span>Chiari vs Scuri</span>
  ${m.notes ? '<p class="notes">' + esc(m.notes) + '</p>' : ''}
@@ -435,6 +453,10 @@ async function players({ m, confirmed, waiting, me, manager }) {
   )
   on('#yes', () => answer(m, 'join_match'))
   on('#no', () => answer(m, 'leave_match'))
+  on('#leave', () => {
+    if (confirm(me?.status === 'confirmed' ? 'Liberi il tuo posto?' : 'Esci dalla lista d’attesa?'))
+      return answer(m, 'leave_match')
+  })
   const pay = async (user, paid) => {
     await rpc('payment', { p_match: m.id, p_user: user, p_paid: paid })
     await s.render()
