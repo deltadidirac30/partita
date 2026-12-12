@@ -55,3 +55,4 @@ Apri `http://localhost:8000/`.
 
 - 1. Accesso, registrazione, recupero, profilo, gruppi e inviti in js/views/account.js. Profili creati dal database.
 - 2. Creazione con Leaflet, campi salvati, lista in tempo reale, pagamenti esterni e ritiri (withdrawals).
+- 3. Modifica e annullamento, riconferma, storico dei ritiri e notifiche in app. Configurazione Auth in supabase/config.toml.

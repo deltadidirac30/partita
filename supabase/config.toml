@@ -1,0 +1,11 @@
+project_id="partita"
+[auth]
+site_url="https://deltadidirac30.github.io/partita/"
+additional_redirect_urls=["https://deltadidirac30.github.io/partita/**","http://localhost:8000/**"]
+[auth.mfa.totp]
+enroll_enabled=true
+verify_enabled=true
+[auth.email]
+enable_confirmations=true
+max_frequency="1m0s"
+otp_length=8

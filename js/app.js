@@ -1,13 +1,14 @@
+import {alerts,watch} from './views/alerts.js'
 import {home,editor,detail} from './views/matches.js'
 import {db,state as s,$,options,esc,brand,icon,result,rpc,on,go,task} from './core.js'
 import {login,profile,groups} from './views/account.js'
 const params=new URLSearchParams(location.search)
 if(params.get('invito')){localStorage.invite=params.get('invito');history.replaceState(null,'',location.pathname+location.hash)}
-const views={partite:home,nuova:editor,partita:detail,profilo:profile,gruppo:groups}
+const views={modifica:editor,avvisi:alerts,partite:home,nuova:editor,partita:detail,profilo:profile,gruppo:groups}
 async function render(){
  s.cleanup?.();s.cleanup=null
  const [route,id,section]=location.hash.slice(1).split('/')
- if(!s.user)return login()
+ if(!s.user){watch();return login()}
  if(params.has('reset'))return login('reset')
  if(localStorage.invite){
  await task(async()=>{localStorage.active=await rpc('join_group',{p_code:localStorage.invite})})
@@ -27,6 +28,7 @@ async function render(){
  $('main').insertAdjacentHTML('beforebegin',`<div class="selector"><select aria-label="Gruppo attivo">${options(Object.fromEntries(list.map(g=>[g.id,g.name])),s.group.id)}</select></div>`)
  on('.selector select',el=>{localStorage.active=el.value;return s.render()},'change')
  }
+ task(watch)
  if(views[page])await views[page](id,section)
  else $('main').innerHTML=`<h1>Partite</h1><p class="card">Nessuna partita per ${esc(s.group.name)}.</p>`
 }

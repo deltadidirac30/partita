@@ -1,3 +1,4 @@
+import {controls} from './alerts.js'
 import {db,state as s,$,esc,field,options,avatar,submit,on,result,rpc,toast,go,task} from '../core.js'
 const date=(v,opts={weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})=>new Date(v).toLocaleString('it-IT',opts)
 const occupied=p=>['confirmed','needs_reconfirm'].includes(p.status)
@@ -120,6 +121,7 @@ async function players({m,confirmed,waiting,me,manager}){
  if(m.field_lat!=null)L.marker([m.field_lat,m.field_lng]).addTo(mapAt('map',m.field_lat,m.field_lng))
  on('#yes',()=>answer(m,'join_match'));on('#no',()=>answer(m,'leave_match'))
  const pay=async(user,paid)=>{await rpc('payment',{p_match:m.id,p_user:user,p_paid:paid});await s.render()}
+ await controls(m,me,manager,open(m))
  on('#paid',el=>pay(s.user.id,el.checked),'change')
  on('[data-verify]',b=>pay(b.dataset.verify,!confirmed.find(p=>p.user_id===b.dataset.verify).verified))
 }
