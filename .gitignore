@@ -1,0 +1,16 @@
+# Segreti e configurazione locale: mai nel repo
+.env
+.env.local
+.env.*.local
+supabase/.temp/
+supabase/.branches/
+
+# Strumenti
+node_modules/
+package-lock.json
+tests/shots/
+tests/assets/
+
+# Sistema
+.DS_Store
+*.log
