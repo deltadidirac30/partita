@@ -1,3 +1,4 @@
+import {lineup} from './lineup.js'
 import {controls} from './alerts.js'
 import {db,state as s,$,esc,field,options,avatar,submit,on,result,rpc,toast,go,task} from '../core.js'
 const date=(v,opts={weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})=>new Date(v).toLocaleString('it-IT',opts)
@@ -6,7 +7,7 @@ const open=m=>m.status==='scheduled'&&Date.parse(m.starts_at)>Date.now()
 export const colors={'#ffffff':'Bianca','#121212':'Nera','#d62035':'Rossa','#185adb':'Blu','#ffe438':'Gialla','#009954':'Verde','#ff7700':'Arancione'}
 export const shirt=(m,t)=>m['shirt_color_'+t.toLowerCase()]
 export const tabs={iscritti:'Iscritti',squadre:'Squadre',porta:'Porta',risultato:'Risultato',corsa:'Corsa'}
-export const sections={iscritti:players}
+export const sections={squadre:lineup,iscritti:players}
 export async function home(){
  const list=await result(db.from('matches').select('*,match_players(status)').eq('group_id',s.group.id).order('starts_at'))
  const next=list.filter(open),past=list.filter(m=>!open(m)).reverse()

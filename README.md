@@ -61,3 +61,4 @@ Apri `http://localhost:8000/`.
 ## Configurazione push
 
 Dopo le migration, esegui `supabase functions deploy send-push --use-api`. La configurazione in supabase/config.toml permette la richiesta pubblica della chiave VAPID. Il POST richiede il segreto del database. Se cambi progetto, aggiorna gli URL in js/config.js, nella CSP, nel webhook SQL e nella funzione.
+- 5. Campo SVG, moduli, bilanciamento, trascinamento e PNG in js/views/lineup.js. set_lineup salva entrambe le squadre insieme.
