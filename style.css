@@ -2034,3 +2034,22 @@ nav a.next-match[aria-current] > span {
 [data-style='riflettori'] .tabs > .active {
   border-bottom-color: var(--accent);
 }
+/* Gestisci un membro: il pannello aperto va a capo sotto il nome */
+.member .grow {
+  flex: 1 1 160px;
+}
+.member .management[open] {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 40px;
+}
+.member .management[open] > summary {
+  flex: 0 0 100%;
+}
+.member .management button {
+  flex: 1;
+  min-height: 42px;
+  font-size: 14px;
+}

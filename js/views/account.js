@@ -362,7 +362,7 @@ export function groups() {
     : ''
   const memberRow = (
     m,
-  ) => `<div class="person row">${avatar(m.profiles)}<div class="grow">${esc(m.profiles.nickname)}
+  ) => `<div class="person row wrap member">${avatar(m.profiles)}<div class="grow">${esc(m.profiles.nickname)}
  <small>${[g.created_by === m.user_id ? 'Titolare' : m.role === 'admin' ? 'Admin' : '', roles[m.profiles.preferred_role], m.profiles.shirt_number != null ? 'n. ' + m.profiles.shirt_number : ''].filter(Boolean).join(' · ') || 'Membro'}</small>
  <small data-line="${m.user_id}"></small></div>
  ${
