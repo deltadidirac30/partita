@@ -121,6 +121,8 @@ function art(m, players, photos = true) {
       cy: clamp(p.y * h, 24, h - 64),
     }))
   const boxes = dots.map((p) => ({ x: p.cx - 21, y: p.cy - 21, w: 42, h: 42 }))
+  // Le etichette SCURI e CHIARI agli angoli non vanno coperte dai cartellini.
+  boxes.push({ x: 22, y: 22, w: 56, h: 20 }, { x: 22, y: h - 42, w: 62, h: 20 })
   function label(p) {
     const raw = Array.from(p.name.trim())
     const name = raw.length > 14 ? raw.slice(0, 13).join('') + '…' : raw.join('')
@@ -152,13 +154,19 @@ function art(m, players, photos = true) {
     boxes.push(best)
     const x = best.x - p.cx,
       y = best.y - p.cy
-    return `<rect x="${x}" y="${y}" width="${w}" height="36" rx="7" fill="#fff" fill-opacity=".95"/>
- <text x="${x + w / 2}" y="${y + 15}" fill="#141614" font-size="12.5" font-weight="600">${esc(name)}</text>
- <text x="${x + w / 2}" y="${y + 28}" fill="#626761" font-size="10" font-family="Mono, monospace" font-weight="500">${esc(p.role)}${p.guest_id ? ' · EST.' : ''}</text>`
+    // Cartellino del colore della squadra: bianco per i Chiari, nero per gli Scuri.
+    const light = p.team === 'A'
+    return `<rect x="${x}" y="${y}" width="${w}" height="36" rx="7" fill="${light ? '#fff' : '#161816'}" fill-opacity=".96" stroke="${light ? '#16181626' : '#ffffff40'}"/>
+ <text x="${x + w / 2}" y="${y + 15}" fill="${light ? '#141614' : '#fff'}" font-size="12.5" font-weight="600">${esc(name)}</text>
+ <text x="${x + w / 2}" y="${y + 28}" fill="${light ? '#626761' : '#b9bcb6'}" font-size="10" font-family="Mono, monospace" font-weight="500">${esc(p.role)}${p.guest_id ? ' · EST.' : ''}</text>`
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${h}" aria-label="Formazione sul campo" font-family="Geist, sans-serif" text-anchor="middle">
  <rect width="360" height="${h}" rx="18" fill="${color}"/>
  ${[0, 2, 4, 6].map((i) => `<rect y="${(h / 8) * i}" width="360" height="${h / 8}" fill="white" opacity=".035"/>`).join('')}
+ <rect width="360" height="${h / 2}" fill="#000" opacity=".12"/><rect y="${h / 2}" width="360" height="${h / 2}" fill="#fff" opacity=".07"/>
+ <g font-family="Mono, monospace" font-size="10" font-weight="600" letter-spacing="1.2" text-anchor="start">
+ <rect x="22" y="22" width="56" height="20" rx="10" fill="#161816" stroke="#ffffff59"/><text x="32" y="36" fill="#fff">SCURI</text>
+ <rect x="22" y="${h - 42}" width="62" height="20" rx="10" fill="#f6f6f2"/><text x="32" y="${h - 28}" fill="#141614">CHIARI</text></g>
  <g stroke="white" opacity=".55" fill="none" stroke-width="1.4">
  <rect x="14" y="14" width="332" height="${h - 28}" rx="3"/><path d="M14 ${h / 2}h332M110 14v54h140V14M110 ${h - 14}v-54h140v54"/>
  <circle cx="180" cy="${h / 2}" r="42"/></g>
@@ -173,7 +181,7 @@ function art(m, players, photos = true) {
  ${
    photos && p.photo
      ? `<clipPath id="face-${p.id}"><circle r="17"/></clipPath><image href="${esc(p.photo)}" x="-17" y="-17" width="34" height="34" preserveAspectRatio="xMidYMid slice" clip-path="url(#face-${p.id})"/>
- <circle r="18.2" fill="none" stroke="${p.team === 'A' ? '#f6f6f2' : '#161816'}" stroke-width="3"/>`
+ <circle r="18.5" fill="none" stroke="${p.team === 'A' ? '#f6f6f2' : '#161816'}" stroke-width="4"/>`
      : `<text y="5" font-weight="600" font-size="14" fill="${p.team === 'A' ? '#141614' : '#fff'}">${esc(initials(p.name))}</text>`
  }
  ${label(p)}</g></g>`,
