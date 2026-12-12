@@ -1,4 +1,17 @@
-import { $, state as s, esc, on, submit, field, options, rpc, result, db, toast } from '../core.js'
+import {
+  $,
+  state as s,
+  esc,
+  on,
+  submit,
+  field,
+  options,
+  rpc,
+  result,
+  db,
+  toast,
+  segments,
+} from '../core.js'
 export function invitation(p) {
   if (!p.guest_id) return ''
   const name = s.members.find((x) => x.user_id === p.invited_by)?.profiles.nickname
@@ -18,7 +31,8 @@ export function guestActions(m, roster) {
  ${list.length ? `<label>Giocatore<select name="guest">${options({ '': 'Nuovo esterno', ...guestOptions(list) })}</select></label>` : ''}
  <div class="stack" id="new-fields">${field('Nome', 'name', 'text', '', 'minlength="2" maxlength="60" required')}
  ${field('Nota facoltativa', 'note', 'text', '', 'maxlength="200"')}</div>
- <small>Chi invita raccoglie la quota. A partita piena il giocatore entra in lista d’attesa.</small>
+ <div><span class="label">Voto da 1 a 5 · facoltativo</span>${segments('rating', { '': '–', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' }, '', 'Voto')}</div>
+ <small>Il voto serve a bilanciare le squadre. Chi invita raccoglie la quota. A partita piena il giocatore entra in lista d’attesa.</small>
  <div class="row"><button id="close" type="button">Annulla</button><button class="primary grow">Aggiungi</button></div>
  <p id="issue" role="alert"></p></form>`
     document.body.append(dialog)
@@ -33,7 +47,7 @@ export function guestActions(m, roster) {
       },
       'change',
     )
-    submit('#add-guest', async ({ name, guest, note }) => {
+    submit('#add-guest', async ({ name, guest, note, rating }) => {
       try {
         const status = await rpc('add_guest_to_match', {
           p_match: m.id,
@@ -41,6 +55,23 @@ export function guestActions(m, roster) {
           p_name: name,
           p_note: note,
         })
+        if (rating) {
+          const id =
+            guest ||
+            (
+              await result(
+                db
+                  .from('guests')
+                  .select('id')
+                  .eq('group_id', m.group_id)
+                  .eq('name', name.trim())
+                  .order('created_at', { ascending: false })
+                  .limit(1)
+                  .single(),
+              )
+            ).id
+          await rpc('rate_guest', { p_guest: id, p_rating: Number(rating) })
+        }
         dialog.close()
         toast(status === 'waitlist' ? 'Esterno in lista d’attesa' : 'Posto confermato')
         await s.render()
@@ -77,10 +108,18 @@ export async function linkPanel() {
  <label>Account<select name="member" required>${options({ '': 'Scegli un membro', ...Object.fromEntries(s.members.map((p) => [p.user_id, p.profiles.nickname])) })}</select></label>
  <small>Le presenze, i gol, i turni e le quote passeranno all’account scelto.</small><button>Collega account</button></form></details>`
   submit('#link-guest', async ({ guest, member }, form) => {
-    const names = [...form.querySelectorAll('select')].map((el) => el.selectedOptions[0].textContent)
-    if (!confirm(`Trasferire lo storico di ${names[0]} a ${names[1]}? Il collegamento è definitivo.`))
+    const names = [...form.querySelectorAll('select')].map(
+      (el) => el.selectedOptions[0].textContent,
+    )
+    if (
+      !confirm(`Trasferire lo storico di ${names[0]} a ${names[1]}? Il collegamento è definitivo.`)
+    )
       return
-    await rpc('link_guest', { p_group: s.group.id, p_guest: guest, p_user: member })
+    await rpc('link_guest', {
+      p_group: s.group.id,
+      p_guest: guest,
+      p_user: member,
+    })
     toast('Account collegato')
     await s.render()
   })

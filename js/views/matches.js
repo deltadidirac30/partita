@@ -24,10 +24,19 @@ import {
   rpc,
   toast,
   go,
+  arrival,
+  vote,
+  skillsOf,
 } from '../core.js'
 const date = (
   v,
-  opts = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' },
+  opts = {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  },
 ) => new Date(v).toLocaleString('it-IT', opts)
 const occupied = (p) => ['confirmed', 'needs_reconfirm'].includes(p.status)
 export const open = (m) => m.status === 'scheduled' && Date.parse(m.starts_at) > Date.now()
@@ -69,7 +78,7 @@ export async function home() {
     return `<a class="card fixture" href="#partita/${m.id}">
  <div class="split sub"><span>${date(m.starts_at)} · Calcio a ${m.format}</span>${icon('next', 18)}</div>
  <div class="split"><h2>${esc(m.field_name)}</h2>${m.status === 'played' ? `<b>${m.score_a} – ${m.score_b}</b>` : ''}</div>
- ${m.status === 'cancelled' ? '<small>Annullata</small>' : open(m) ? `<div class="meter"><div style="width:${(100 * players.length) / m.capacity}%"></div><div style="width:${(100 * players.filter((p) => p.paid).length) / m.capacity}%"></div></div><small>${players.length}/${m.capacity} · ${players.filter((p) => p.paid).length} pagati · ${booked}</small>` : ''}</a>`
+ ${m.status === 'cancelled' ? '<small>Annullata</small>' : open(m) ? `<div class="meter"><div style="width:${(100 * players.length) / m.capacity}%"></div><div style="width:${(100 * players.filter((p) => p.paid).length) / m.capacity}%"></div></div><small>${players.length}/${m.capacity} · ${players.filter((p) => p.paid).length} pagati · ${booked}${arrival(m) ? ' · ' + esc(arrival(m)) : ''}</small>` : ''}</a>`
   }
   $('main').innerHTML =
     `<div class="split"><h1>Partite</h1><a class="btn primary" href="#nuova">${icon('plus', 18)} Nuova partita</a></div>
@@ -88,19 +97,31 @@ export async function editor(id) {
   const m = id ? await result(db.from('matches').select('*').eq('id', id).single()) : null
   if (m && (m.group_id !== s.group.id || !(s.admin || m.created_by === s.user.id) || !open(m)))
     return go('partita/' + id)
-  const fields = await result(db.from('fields').select('*').eq('group_id', s.group.id).order('name'))
-  const start = new Date(m?.starts_at || Date.now() + 86400000)
-  const local = new Date(+start - start.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  const fields = await result(
+    db.from('fields').select('*').eq('group_id', s.group.id).order('name'),
+  )
+  // Si gioca all'ora piena o alla mezz'ora: di default domani alle 21:00.
+  const start = m ? new Date(m.starts_at) : new Date(Date.now() + 86400000)
+  if (!m) start.setHours(21, 0, 0, 0)
+  const pad = (n) => String(n).padStart(2, '0')
+  const day = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`
+  const clock = `${pad(start.getHours())}:${pad(start.getMinutes())}`
+  const slots = []
+  for (let h = 7; h < 24; h++) for (const min of ['00', '30']) slots.push(`${pad(h)}:${min}`)
+  if (!slots.includes(clock)) slots.push(clock)
+  slots.sort()
+  const savedLink = (id) => fields.find((f) => f.id === id)?.payment_url || ''
   $('main').innerHTML = `<h1>${m ? 'Modifica' : 'Nuova partita'}</h1>
  <form id="match" class="card">
- ${field('Inizio', 'start', 'datetime-local', local)}
+ <div class="row"><label class="grow">Giorno<input type="date" name="day" value="${day}" required></label>
+ <label class="grow">Ora<select name="time">${options(Object.fromEntries(slots.map((t) => [t, t])), clock)}</select></label></div>
  ${
    m
      ? ''
      : `<div>Calcio a${segments('format', [5, 6, 7, 8, 11], 5, 'Formato')}</div>
  ${field('Durata (minuti)', 'duration', 'number', 60, 'required min="20" max="240"')}`
  }
- <label>Campo<select name="field">${options({ '': 'Nuovo campo', ...Object.fromEntries(fields.map((f) => [f.id, f.name])) }, m?.field_id)}</select></label>
+ <label>Campo<select name="field">${options({ '': 'Nuovo campo', ...Object.fromEntries(fields.map((f) => [f.id, f.name])) }, m?.field_id || fields[0]?.id)}</select></label>
  <div id="venue" class="stack">${field('Nome del campo', 'name', 'text', '', 'maxlength="80"')}
  <label>Indirizzo<input name="address" form="search"></label><button form="search">Cerca sulla mappa</button>
  <small id="pin">Tocca la mappa per posizionare lo spillo.</small><div class="map" id="map"></div></div>
@@ -109,7 +130,8 @@ export async function editor(id) {
      ? '<small>Se cambi orario o campo, gli iscritti dovranno riconfermare.</small>'
      : `
  ${field('Quota a testa (€)', 'price', 'number', '', 'step="0.01" min="0" max="9999.99"')}
- ${field('Link di pagamento', 'payment', 'url', '', 'pattern="https://.+" placeholder="https://"')}
+ ${field('Link di pagamento', 'payment', 'url', savedLink(m?.field_id || fields[0]?.id), 'pattern="https://.+" placeholder="https://"')}
+ <small>Il link resta salvato sul campo: la prossima volta si compila da solo.</small>
  <label>Note<textarea name="notes" maxlength="1500"></textarea></label>`
  }
  <button class="primary">${m ? 'Salva modifiche' : 'Crea partita'}</button></form><form id="search"></form>`
@@ -123,7 +145,10 @@ export async function editor(id) {
       'Posizione selezionata · ' + Number(lat).toFixed(5) + ', ' + Number(lng).toFixed(5)
   }
   map.on('click', (e) => point(e.latlng.lat, e.latlng.lng))
+  let prefilled = $('[name=payment]')?.value || ''
   const toggle = () => {
+    const pay = $('[name=payment]')
+    if (pay && pay.value === prefilled) pay.value = prefilled = savedLink($('[name=field]').value)
     $('#venue').hidden = !!$('[name=field]').value
     if (!$('#venue').hidden) map.invalidateSize()
   }
@@ -131,18 +156,25 @@ export async function editor(id) {
   on('[name=field]', toggle, 'change')
   submit('#search', async ({ address }) => {
     if (!address.trim()) throw Error('Scrivi un indirizzo')
-    if (Date.now() - Number(localStorage.searchTime || 0) < 1100 || !(await rpc('reserve_search', {})))
+    if (
+      Date.now() - Number(localStorage.searchTime || 0) < 1100 ||
+      !(await rpc('reserve_search', {}))
+    )
       throw Error('Attendi un secondo e riprova')
     localStorage.searchTime = Date.now()
     const url = new URL('https://nominatim.openstreetmap.org/search')
-    url.search = new URLSearchParams({ q: address, format: 'jsonv2', limit: 1 })
+    url.search = new URLSearchParams({
+      q: address,
+      format: 'jsonv2',
+      limit: 1,
+    })
     const [place] = await (await fetch(url)).json()
     if (!place) throw Error('Indirizzo non trovato')
     point(place.lat, place.lon)
     map.setView([place.lat, place.lon], 17)
   })
-  submit('#match', async ({ start, field, name, ...details }) => {
-    const when = new Date(start)
+  submit('#match', async ({ day, time, field, name, ...details }) => {
+    const when = new Date(day + 'T' + time)
     if (when <= new Date()) throw Error('Scegli una data futura')
     if (!field) {
       if (!marker || !name.trim()) throw Error('Dai un nome al campo e posiziona lo spillo')
@@ -166,7 +198,12 @@ export async function editor(id) {
     }
     const args = { p_field: field, p_start: when.toISOString() }
     if (m) await rpc('change_match', { ...args, p_match: id })
-    else id = await rpc('create_match', { ...args, p_group: s.group.id, p_details: details })
+    else
+      id = await rpc('create_match', {
+        ...args,
+        p_group: s.group.id,
+        p_details: details,
+      })
     go('partita/' + id)
   })
 }
@@ -176,7 +213,7 @@ function loadMatch(id) {
       db
         .from('matches')
         .select(
-          '*,match_players(*,profiles!match_players_user_id_fkey(*),guests(name)),match_lineups(*),goalkeeper_turns(*),match_events(*)',
+          '*,match_players(*,profiles!match_players_user_id_fkey(*),guests(name,rating)),match_lineups(*),goalkeeper_turns(*),match_events(*)',
         )
         .eq('id', id)
         .order('waitlist_since', { referencedTable: 'match_players' })
@@ -213,12 +250,22 @@ function follow(id) {
     .channel('match-' + id)
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'match_players', filter: 'match_id=eq.' + id },
+      {
+        event: '*',
+        schema: 'public',
+        table: 'match_players',
+        filter: 'match_id=eq.' + id,
+      },
       refresh,
     )
     .on(
       'postgres_changes',
-      { event: 'UPDATE', schema: 'public', table: 'matches', filter: 'id=eq.' + id },
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'matches',
+        filter: 'id=eq.' + id,
+      },
       refresh,
     )
     .subscribe()
@@ -257,7 +304,13 @@ export async function detail(id, section = 'riepilogo') {
   follow(id)
   s.snapshot = snapshot(m, section)
   const list = m.match_players.map((p) =>
-    p.guest_id ? { ...p, profiles: { nickname: p.guests?.name || 'Esterno' } } : p,
+    p.guest_id
+      ? {
+          ...p,
+          profiles: { nickname: p.guests?.name || 'Esterno' },
+          rating: p.guests?.rating,
+        }
+      : p,
   )
   const confirmed = list.filter(occupied),
     waiting = list.filter((p) => p.status === 'waitlist'),
@@ -265,7 +318,11 @@ export async function detail(id, section = 'riepilogo') {
   const manager = s.admin || m.created_by === s.user.id
   const start = new Date(m.starts_at)
   const end = new Date(+start + m.duration_min * 60000)
-  const day = date(m.starts_at, { weekday: 'long', day: 'numeric', month: 'long' })
+  const day = date(m.starts_at, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
   const time = (d) => d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
   const compact = section === 'squadre' || section === 'porta'
   const back = `<a class="btn square" aria-label="Indietro" href="${compact ? '#partita/' + id : '#partite'}">${icon('chevron-left', 18)}</a>`
@@ -279,7 +336,7 @@ export async function detail(id, section = 'riepilogo') {
       ? `<div class="compact row">${back}<span class="grow">${section === 'squadre' ? 'Squadre' : 'Turni in porta'}</span><span id="modules" class="mono muted"></span></div>`
       : `<div class="split title-row">${back}${share}</div>
  <section><p class="sub">${day[0].toUpperCase() + day.slice(1)} · ${time(start)}–${time(end)}</p>
- <h1>${esc(m.field_name)}</h1><div class="chips"><span>Calcio a ${m.format}</span>${m.price_per_person ? `<span>${money(m.price_per_person)} a testa</span>` : ''}<span>Chiari vs Scuri</span>${open(m) ? '' : `<span>${m.status === 'cancelled' ? 'Annullata' : m.status === 'played' ? 'Giocata' : 'Iscrizioni chiuse'}</span>`}</div></section>`
+ <h1>${esc(m.field_name)}</h1><div class="chips"><span>Calcio a ${m.format}</span>${m.price_per_person ? `<span>${money(m.price_per_person)} a testa</span>` : ''}<span>Chiari vs Scuri</span>${open(m) ? '' : `<span>${m.status === 'cancelled' ? 'Annullata' : m.status === 'played' ? 'Giocata' : 'Iscrizioni chiuse'}</span>`}</div>${arrival(m) ? `<p class="arrival">${icon('map-pin', 17)}<strong>${esc(arrival(m))}</strong></p>` : ''}</section>`
   }
  <div class="tabs" aria-label="Sezioni della partita">${Object.entries(tabs)
    .map(
@@ -323,6 +380,10 @@ export async function answer(m, action) {
   await s.render()
 }
 async function players({ m, confirmed, waiting, me, manager }) {
+  const skills = await skillsOf(m.group_id)
+  const rating = (p) => (p.guest_id ? p.rating : skills[p.user_id])
+  const rate = (p) =>
+    `<label class="rate">Voto<select data-rate="${p.guest_id}" aria-label="Voto di ${esc(p.profiles.nickname)}">${options({ '': '–', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' }, p.rating ?? '')}</select></label>`
   const row = (p) => {
     const manageGuest = manager && open(m) && p.guest_id
     const needs = p.status === 'needs_reconfirm'
@@ -332,10 +393,13 @@ async function players({ m, confirmed, waiting, me, manager }) {
       : p.paid
         ? '<span class="pill good">Pagato</span>'
         : ''
+    const score = rating(p) != null ? 'Voto ' + vote(rating(p)) : p.guest_id ? 'Senza voto' : ''
     return personRow(
       p,
-      [invitation(p), needs ? 'Da riconfermare' : ''].filter(Boolean).join(' · '),
-      action,
+      [invitation(p), needs ? 'Da riconfermare' : '', manager && p.guest_id ? '' : score]
+        .filter(Boolean)
+        .join(' · '),
+      manager && p.guest_id ? `<div class="stack">${rate(p)}${action}</div>` : action,
     )
   }
   $('#panel').innerHTML =
@@ -357,6 +421,18 @@ async function players({ m, confirmed, waiting, me, manager }) {
     s.cleanup = () => map.remove()
   }
   if (manager && open(m)) guestActions(m, [...confirmed, ...waiting])
+  on(
+    '[data-rate]',
+    async (el) => {
+      await rpc('rate_guest', {
+        p_guest: el.dataset.rate,
+        p_rating: el.value ? Number(el.value) : null,
+      })
+      toast('Voto salvato')
+      await s.render()
+    },
+    'change',
+  )
   on('#yes', () => answer(m, 'join_match'))
   on('#no', () => answer(m, 'leave_match'))
   const pay = async (user, paid) => {

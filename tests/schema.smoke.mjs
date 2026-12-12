@@ -246,4 +246,40 @@ await as(0, `select manage_group('${g}','promote','${users[2]}')`)
 await as(0, `select manage_group('${g}','remove','${users[0]}')`)
 assert.equal((await as(2, `select created_by from groups where id='${g}'`)).created_by, users[2])
 console.log('Nomina, revoca e passaggio di titolarità verificati')
+// Campo e spogliatoio, link di pagamento per campo, voti
+const pay = 'https://pay.example.com/sporting'
+const day3 = (
+  await as(
+    2,
+    `select create_match('${g}','${f}',now()+interval '3 days','{"format":5,"duration":60,"payment":"${pay}"}') id`,
+  )
+).id
+assert.equal((await run(`select payment_url from fields where id='${f}'`))[0].payment_url, pay)
+const day4 = (
+  await as(2, `select create_match('${g}','${f}',now()+interval '4 days','{"format":5,"duration":60}') id`)
+).id
+assert.equal((await run(`select payment_url from matches where id='${day4}'`))[0].payment_url, pay)
+const present = (await run(`select user_id from group_members where group_id='${g}' and role='member'`)).map(
+  (r) => users.indexOf(r.user_id),
+)
+const [p1, p2, p3] = present
+for (const i of [p1, p2, p3]) await as(i, `select join_match('${day3}')`)
+await assert.rejects(as(p1, `select set_arrival('${day3}','2','B')`))
+assert.equal((await as(2, `select set_arrival('${day3}','2','B') n`)).n, 3)
+const arrival = (await run(`select payload->>'body' b from notifications where type='arrival' limit 1`))[0].b
+assert.match(arrival, /^Campo 2, spogliatoio B · Arena/)
+assert.equal((await as(2, `select set_arrival('${day3}','2','B') n`)).n, 0)
+await as(p1, `insert into skills(user_id,shooting,passing,running,strength,mindset,heart) values('${users[p1]}',5,4,3,2,1,3)`)
+assert.equal(Number((await as(p2, `select overall from skills where user_id='${users[p1]}'`)).overall), 3)
+await assert.rejects(
+  as(p2, `insert into skills(user_id,shooting,passing,running,strength,mindset,heart) values('${users[p1]}',1,1,1,1,1,1)`),
+)
+assert.equal(await as(13, `select * from skills`), undefined)
+await as(2, `select add_guest_to_match('${day3}',null,'Esterno Voto','')`)
+const gid = (await run(`select id from guests where name='Esterno Voto'`))[0].id
+await assert.rejects(as(p2, `select rate_guest('${gid}',4)`))
+await as(2, `select rate_guest('${gid}',4)`)
+assert.equal((await run(`select rating from guests where id='${gid}'`))[0].rating, 4)
+await as(p1, `update profiles set avatar_color='blue',foot='sinistro',motto='Mai mollare' where id='${users[p1]}'`)
+console.log('Campo sul posto, link per campo, voti e profilo verificati')
 await db.close()

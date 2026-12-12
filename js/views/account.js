@@ -19,6 +19,11 @@ import {
   toast,
   go,
   SITE_URL,
+  segments,
+  skillNames,
+  vote,
+  tones,
+  setTheme,
 } from '../core.js'
 const nick = (value) =>
   field(
@@ -29,7 +34,13 @@ const nick = (value) =>
     'required minlength="2" maxlength="30" autocomplete="nickname"',
   )
 const email = (value) =>
-  field('Email', 'email', 'email', value, 'required autocomplete="email" placeholder="nome@esempio.it"')
+  field(
+    'Email',
+    'email',
+    'email',
+    value,
+    'required autocomplete="email" placeholder="nome@esempio.it"',
+  )
 const password = (current = false) =>
   field(
     current ? 'Password' : 'Nuova password · almeno 8 caratteri',
@@ -70,7 +81,8 @@ export function login(mode = 'login') {
             options: {
               data: { nickname },
               emailRedirectTo:
-                url + (localStorage.invite ? '?invito=' + encodeURIComponent(localStorage.invite) : ''),
+                url +
+                (localStorage.invite ? '?invito=' + encodeURIComponent(localStorage.invite) : ''),
             },
           })
         : db.auth.signInWithPassword({ email, password }),
@@ -81,18 +93,102 @@ export function login(mode = 'login') {
     }
   })
 }
+const feet = { destro: 'Destro', sinistro: 'Sinistro', entrambi: 'Entrambi' }
+// Esagono dei sei voti: ogni vertice è una categoria, il centro vale 0.
+function radar(values) {
+  const keys = Object.keys(skillNames),
+    c = 110,
+    r = 78
+  const at = (i, k) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 3
+    return [c + Math.cos(a) * r * k, c + Math.sin(a) * r * k]
+  }
+  const ring = (k) => keys.map((_, i) => at(i, k).join(',')).join(' ')
+  const shape = keys.map((key, i) => at(i, (values[key] || 0) / 5).join(',')).join(' ')
+  return `<svg class="radar" viewBox="0 0 220 220" role="img" aria-label="Voti per categoria">
+ ${[0.2, 0.4, 0.6, 0.8, 1].map((k) => `<polygon points="${ring(k)}" class="grid"/>`).join('')}
+ ${keys.map((_, i) => `<line x1="${c}" y1="${c}" x2="${at(i, 1)[0]}" y2="${at(i, 1)[1]}" class="grid"/>`).join('')}
+ <polygon points="${shape}" class="shape"/>
+ ${keys
+   .map((key, i) => {
+     const [x, y] = at(i, 1.24)
+     return `<text x="${x}" y="${y + 4}" text-anchor="middle">${skillNames[key]}</text>`
+   })
+   .join('')}</svg>`
+}
+const average = (v) => {
+  const list = Object.keys(skillNames).map((k) => Number(v?.[k]))
+  return list.every((n) => n >= 1) ? list.reduce((a, b) => a + b, 0) / list.length : null
+}
 export async function profile() {
   const p = s.profile
-  $('main').innerHTML =
-    `<h1>Profilo</h1><div class="person row">${avatar(p)}<div>${esc(p.nickname)}<small>${esc(s.user.email)}</small></div></div><form class="card" id="profile">${nick(p.nickname)}
- <label>Avatar<select name="avatar">${options(Object.fromEntries(['Iniziali', 'Pallone', 'Cane', 'Corona', 'Impronta', 'Gatto'].map((v, i) => [i ? String.fromCodePoint([0, 9917, 128058, 129409, 129418, 128047][i]) : '', v])), p.avatar)}</select></label>
+  const mine = await result(db.from('skills').select('*').eq('user_id', p.id).maybeSingle())
+  const values = { ...mine }
+  const theme = localStorage.theme || 'auto'
+  const facts = [
+    roles[p.preferred_role],
+    p.shirt_number != null ? 'Maglia ' + p.shirt_number : '',
+    p.foot ? 'Piede ' + p.foot : '',
+  ].filter(Boolean)
+  $('main').innerHTML = `<h1>Profilo</h1>
+ <section class="card player-card"><div class="row">${avatar(p).replace('class="avatar', 'class="avatar large')}
+ <div class="grow"><h2>${esc(p.nickname)}</h2>${p.motto ? `<p class="motto">“${esc(p.motto)}”</p>` : `<small>${esc(s.user.email)}</small>`}</div>
+ <div class="overall"><strong id="overall">${vote(average(values))}</strong><small>voto</small></div></div>
+ ${facts.length ? `<div class="chips">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}</section>
+ <form class="card" id="skills"><h2>Le mie caratteristiche</h2>
+ <small>Datti un voto da 1 a 5 per ogni voce, con sincerità: serve a fare squadre equilibrate. Lo vedono i compagni del gruppo.</small>
+ <div id="radar">${radar(values)}</div>
+ ${Object.entries(skillNames)
+   .map(
+     ([k, label]) =>
+       `<div class="skill"><span>${label}</span>${segments(k, [1, 2, 3, 4, 5], values[k], label)}</div>`,
+   )
+   .join('')}
+ <button class="primary">Salva i voti</button></form>
+ <form class="card" id="profile"><h2>Il mio giocatore</h2>${nick(p.nickname)}
+ ${field('Motto', 'motto', 'text', p.motto || '', 'maxlength="80" placeholder="Es. Palla a me e vi porto in finale"')}
+ <div><span class="label">Colore</span><div class="tones">${Object.entries(tones)
+   .map(
+     ([k, label]) =>
+       `<label class="tone tone-${k}" title="${label}"><input type="radio" name="avatar_color" value="${k}" ${p.avatar_color === k ? 'checked' : ''} aria-label="${label}"></label>`,
+   )
+   .join('')}</div></div>
+ <label>Simbolo<select name="avatar">${options(Object.fromEntries(['Iniziali', 'Pallone', 'Cane', 'Corona', 'Impronta', 'Gatto'].map((v, i) => [i ? String.fromCodePoint([0, 9917, 128058, 129409, 129418, 128047][i]) : '', v])), p.avatar)}</select></label>
  <label>Ruolo preferito<select name="preferred_role">${options(roles, p.preferred_role)}</select></label>
- ${field('Numero di maglia', 'shirt_number', 'number', p.shirt_number, 'min="0" max="99"')}
- <button class="primary">Salva profilo</button></form><section id="preferences" class="stack"></section>
+ <div class="row"><label class="grow">Numero di maglia<input type="number" name="shirt_number" min="0" max="99" value="${esc(p.shirt_number ?? '')}"></label></div>
+ <div><span class="label">Piede</span>${segments('foot', feet, p.foot, 'Piede preferito')}</div>
+ <button class="primary">Salva profilo</button></form>
+ <section class="card"><h2>Aspetto</h2>${segments('theme', { auto: 'Automatico', light: 'Chiaro', dark: 'Scuro' }, theme, 'Tema')}
+ <small>Automatico segue il tema del telefono.</small></section>
+ <section id="preferences" class="stack"></section>
  <details class="card"><summary>Modifica email o password</summary><form id="email">${email(s.user.email)}<button>Cambia email</button></form><form id="pass">${password()}<button>Cambia password</button></form></details>
  <button id="logout" class="danger">Esci dall’account</button>`
+  on(
+    '#skills input',
+    (el) => {
+      values[el.name] = Number(el.value)
+      $('#radar').innerHTML = radar(values)
+      $('#overall').textContent = vote(average(values))
+    },
+    'change',
+  )
+  submit('#skills', async (data) => {
+    const row = Object.fromEntries(Object.keys(skillNames).map((k) => [k, Number(data[k])]))
+    if (Object.values(row).some((n) => !n)) throw Error('Dai un voto a tutte e sei le voci')
+    await result(
+      db.from('skills').upsert({
+        user_id: p.id,
+        ...row,
+        updated_at: new Date().toISOString(),
+      }),
+    )
+    invalidate()
+    toast('Voti salvati')
+  })
+  on('[name=theme]', (el) => setTheme(el.value), 'change')
   submit('#profile', async (data) => {
     data.shirt_number = data.shirt_number || null
+    for (const k of ['motto', 'foot', 'avatar_color']) data[k] = data[k]?.trim() || null
     await result(db.from('profiles').update(data).eq('id', p.id))
     invalidate()
     toast('Profilo aggiornato')
@@ -152,7 +248,11 @@ export function groups() {
       )
     )
       return
-    await rpc('manage_group', { p_group: g.id, p_action: action, p_user: b.dataset.id || null })
+    await rpc('manage_group', {
+      p_group: g.id,
+      p_action: action,
+      p_user: b.dataset.id || null,
+    })
     await s.render()
   })
   for (const id of ['new', 'join'])

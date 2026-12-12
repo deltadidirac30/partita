@@ -1,9 +1,22 @@
 import { invitation, guestActions, guestButton } from './guests.js'
-import { $, state as s, esc, on, avatar, icon, rpc, toast, SITE_URL } from '../core.js'
+import {
+  $,
+  state as s,
+  esc,
+  on,
+  submit,
+  avatar,
+  icon,
+  rpc,
+  toast,
+  arrival,
+  SITE_URL,
+} from '../core.js'
 import { controls } from './alerts.js'
 import { open } from './matches.js'
 
-export const money = (n) => Number(n || 0).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' €'
+export const money = (n) =>
+  Number(n || 0).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' €'
 export const person = (p) => p.profiles?.nickname || 'Ex membro'
 export function personRow(p, subtitle = '', action = '') {
   return `<div class="person row">${avatar(p.profiles, p.guest_id)}<div class="grow">${esc(person(p))}${subtitle ? `<small>${esc(subtitle)}</small>` : ''}</div>${action}</div>`
@@ -37,7 +50,17 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
   }
   const check = (section, title, done) =>
     `<a class="split line" href="#partita/${m.id}/${section}">${title}<span class="${done ? 'positive' : 'muted'}">${done ? icon('circle-check', 18) : icon('circle', 18)}</span></a>`
-  $('#panel').innerHTML = `<div id="changes"></div>
+  // Il giorno della partita il modulo è in cima; prima resta chiuso in fondo.
+  const today = Date.parse(m.starts_at) - Date.now() < 12 * 3600000
+  const onSite =
+    can && m.status === 'scheduled'
+      ? `<form class="card" id="arrival"><h2>Al campo</h2>
+ <small>Quando arrivi e sai dove si gioca, scrivilo qui: avvisiamo subito tutti gli iscritti.</small>
+ <div class="row"><label class="grow">Campo<input name="pitch" maxlength="40" placeholder="Es. 2" value="${esc(m.pitch_label || '')}" autocomplete="off"></label>
+ <label class="grow">Spogliatoio<input name="locker" maxlength="40" placeholder="Es. B" value="${esc(m.locker_room || '')}" autocomplete="off"></label></div>
+ <button class="primary">${arrival(m) ? 'Aggiorna e avvisa' : 'Salva e avvisa'}</button></form>`
+      : ''
+  $('#panel').innerHTML = `<div id="changes"></div>${today ? onSite : ''}
  <section class="card block"><div class="inset">
  <h2>Organizzazione</h2>
  <div class="kpis"><div>${n}<span>/${m.capacity}</span><small>presenti</small></div>
@@ -59,13 +82,28 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
  ${check('squadre', 'Squadre fatte', ready(confirmed))}
  ${check('porta', 'Turni in porta · ' + (m.goalkeeper_turns.length ? 'sorteggiati' : 'da sorteggiare'), m.goalkeeper_turns.length)}
  ${check('risultato', 'Risultato inserito', m.status === 'played')}</section>
+ ${!today && onSite ? `<details class="card" id="arrival-later"><summary class="line">Campo e spogliatoio${arrival(m) ? ' · ' + esc(arrival(m)) : ''}</summary>${onSite.replace('<form class="card" id="arrival"><h2>Al campo</h2>', '<form id="arrival">')}</details>` : ''}
  <div id="controls" class="stack"></div>`
   async function manage(p_action, p_player = null, p_value = true) {
-    const count = await rpc('organize', { p_match: m.id, p_action, p_player, p_value })
+    const count = await rpc('organize', {
+      p_match: m.id,
+      p_action,
+      p_player,
+      p_value,
+    })
     if (p_action === 'remind') return toast('Solleciti inviati · ' + count)
     if (!count) toast('La lista è cambiata')
     await s.render()
   }
+  submit('#arrival', async ({ pitch, locker }) => {
+    const sent = await rpc('set_arrival', {
+      p_match: m.id,
+      p_pitch: pitch,
+      p_locker: locker,
+    })
+    toast(sent ? `Avvisati ${sent} ${sent === 1 ? 'giocatore' : 'giocatori'}` : 'Salvato')
+    await s.render()
+  })
   on('[data-action]', (b) => manage(b.dataset.action, b.dataset.player, b.dataset.value === 'true'))
   on(
     '#book',
@@ -83,12 +121,17 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
     'change',
   )
   on('#remind', () => {
-    if (confirm('Inviare un sollecito solo agli iscritti con quota da pagare?')) return manage('remind')
+    if (confirm('Inviare un sollecito solo agli iscritti con quota da pagare?'))
+      return manage('remind')
   })
   async function share(native) {
     const start = new Date(m.starts_at)
-    const day = start.toLocaleDateString('it-IT', { weekday: 'long', day: '2-digit', month: '2-digit' })
-    const text = `${day[0].toUpperCase() + day.slice(1)} ore ${start.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} — ${m.field_name} — siamo ${n}/${m.capacity}, ${free ? (free === 1 ? 'manca 1' : 'mancano ' + free) : 'al completo'}${cost ? ' — quota ' + money(quota) + ' (pagato ' + paid.length + '/' + n + ')' : ''}: ${SITE_URL}#partita/${m.id}`
+    const day = start.toLocaleDateString('it-IT', {
+      weekday: 'long',
+      day: '2-digit',
+      month: '2-digit',
+    })
+    const text = `${day[0].toUpperCase() + day.slice(1)} ore ${start.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} — ${m.field_name}${arrival(m) ? ' (' + arrival(m) + ')' : ''} — siamo ${n}/${m.capacity}, ${free ? (free === 1 ? 'manca 1' : 'mancano ' + free) : 'al completo'}${cost ? ' — quota ' + money(quota) + ' (pagato ' + paid.length + '/' + n + ')' : ''}: ${SITE_URL}#partita/${m.id}`
     if (native && navigator.share)
       try {
         return await navigator.share({ text })

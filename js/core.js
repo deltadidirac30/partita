@@ -35,9 +35,13 @@ export async function rpc(name, args) {
   const data = await result(db.rpc(name, args))
   if (['create_group', 'join_group', 'manage_group', 'link_guest'].includes(name)) invalidate()
   else if (
-    !['ratings', 'statistics', 'withdrawal_log', 'reserve_search', 'save_push_subscription'].includes(
-      name,
-    )
+    ![
+      'ratings',
+      'statistics',
+      'withdrawal_log',
+      'reserve_search',
+      'save_push_subscription',
+    ].includes(name)
   )
     invalidate('game:')
   return data
@@ -102,7 +106,7 @@ const pictures = new Map(
   ]),
 )
 export const avatar = (p, guest = false) =>
-  `<span class="avatar ${guest ? 'external' : ''}">${pictures.has(p?.avatar) ? icon(pictures.get(p.avatar), 18) : esc(initials(p?.nickname))}</span>`
+  `<span class="avatar ${guest ? 'external' : ''} ${p?.avatar_color ? 'tone-' + esc(p.avatar_color) : ''}">${pictures.has(p?.avatar) ? icon(pictures.get(p.avatar), 18) : esc(initials(p?.nickname))}</span>`
 export const brand =
   '<a class="brand" href="#partite"><img src="icons/mark.svg" alt=""><span>Partita</span></a>'
 export const go = (hash) => {
@@ -131,3 +135,60 @@ export function segments(name, values, selected, label) {
   return `<div class="segments" role="radiogroup" aria-label="${esc(label)}">${pairs.map(([v, text]) => `<label><input type="radio" name="${esc(name)}" value="${esc(v)}" ${v == selected ? 'checked' : ''}><span>${esc(text)}</span></label>`).join('')}</div>`
 }
 export const teams = { A: 'Chiari', B: 'Scuri' }
+
+// Voti da 1 a 5 per categoria: la media è il voto del giocatore.
+export const skillNames = {
+  shooting: 'Tiro',
+  passing: 'Assist',
+  running: 'Corsa',
+  strength: 'Forza fisica',
+  mindset: 'Mentalità',
+  heart: 'Cuore',
+}
+export const vote = (n) =>
+  n == null || n === ''
+    ? '–'
+    : Number(n).toLocaleString('it-IT', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })
+export const tones = {
+  stone: 'Pietra',
+  green: 'Prato',
+  blue: 'Blu',
+  violet: 'Viola',
+  red: 'Rosso',
+  orange: 'Arancio',
+  yellow: 'Giallo',
+  black: 'Nero',
+}
+// Tema: 'light', 'dark' oppure niente (segue il telefono).
+export function setTheme(theme) {
+  const root = document.documentElement
+  if (theme === 'light' || theme === 'dark') {
+    localStorage.theme = theme
+    root.dataset.theme = theme
+  } else {
+    localStorage.removeItem('theme')
+    delete root.dataset.theme
+  }
+  const bg = getComputedStyle(root).getPropertyValue('--bg').trim()
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg)
+}
+// "2" diventa "Campo 2", "B" diventa "Spogliatoio B": come nelle notifiche.
+export function arrival(m) {
+  const label = (v, prefix) => (!v ? '' : /^[0-9A-Za-z]{1,3}$/.test(v) ? prefix + ' ' + v : v)
+  return [label(m.pitch_label, 'Campo'), label(m.locker_room, 'Spogliatoio')]
+    .filter(Boolean)
+    .join(' · ')
+}
+// Voto (media delle sei voci) dei compagni visibili: id utente → voto.
+export const skillsOf = (group) =>
+  cached('game:skills:' + group, async () =>
+    Object.fromEntries(
+      (await result(db.from('skills').select('user_id,overall'))).map((r) => [
+        r.user_id,
+        Number(r.overall),
+      ]),
+    ),
+  )
