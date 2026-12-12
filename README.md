@@ -54,3 +54,4 @@ Apri `http://localhost:8000/`.
 ## Funzioni disponibili
 
 - 1. Accesso, registrazione, recupero, profilo, gruppi e inviti in js/views/account.js. Profili creati dal database.
+- 2. Creazione con Leaflet, campi salvati, lista in tempo reale, pagamenti esterni e ritiri (withdrawals).
