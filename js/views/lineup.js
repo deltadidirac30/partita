@@ -59,7 +59,11 @@ function equilibrium(players) {
         : 'Squilibrate · più forti i ' + lead
   const missing = players.filter((p) => p.team && p.vote == null).length
   const tone = gap <= 2.5 ? 'even' : gap <= 6 ? 'close' : 'off'
-  return `<div class="balance ${tone}"><strong>${verdict}</strong>
+  // Voto totale e medio di ciascuna squadra, uno di fronte all'altro.
+  const side = (t, total) =>
+    `<div class="side side-${t}"><span class="team">${t === 'A' ? '<i class="dot A"></i>Chiari' : 'Scuri<i class="dot B"></i>'}</span>
+ <strong class="total">${vote(total)}</strong><small>media ${vote(total / team(t).length)} · ${team(t).length} giocatori</small></div>`
+  return `<div class="balance ${tone}"><div class="sides">${side('A', a)}<span class="vs">vs</span>${side('B', b)}</div><strong>${verdict}</strong>
  <div class="bar-row"><span class="team"><i class="dot A"></i>${Math.round(share)}%</span>
  <div class="scale" role="img" aria-label="Chiari ${Math.round(share)}%, Scuri ${Math.round(100 - share)}%"><div style="width:${share}%"></div><i></i></div>
  <span class="team">${Math.round(100 - share)}%<i class="dot B"></i></span></div>
