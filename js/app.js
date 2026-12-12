@@ -1,10 +1,11 @@
+import {statistics} from './views/score.js'
 import {alerts,watch} from './views/alerts.js'
 import {home,editor,detail} from './views/matches.js'
 import {db,state as s,$,options,esc,brand,icon,result,rpc,on,go,task} from './core.js'
 import {login,profile,groups} from './views/account.js'
 const params=new URLSearchParams(location.search)
 if(params.get('invito')){localStorage.invite=params.get('invito');history.replaceState(null,'',location.pathname+location.hash)}
-const views={modifica:editor,avvisi:alerts,partite:home,nuova:editor,partita:detail,profilo:profile,gruppo:groups}
+const views={statistiche:()=>statistics(),modifica:editor,avvisi:alerts,partite:home,nuova:editor,partita:detail,profilo:profile,gruppo:groups}
 async function render(){
  s.cleanup?.();s.cleanup=null
  const [route,id,section]=location.hash.slice(1).split('/')
