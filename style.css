@@ -2157,3 +2157,10 @@ nav a.next-match[aria-current] > span {
   font-weight: 250;
   font-size: 42px;
 }
+.rsvp .choice {
+  grid-template-columns: 1fr 1fr;
+}
+.rsvp .choice button {
+  white-space: nowrap;
+  padding-inline: 10px;
+}
