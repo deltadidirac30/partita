@@ -40,3 +40,4 @@ nav{position:fixed;bottom:0;background:var(--card);border-top:1px solid var(--li
 .pitch{width:min(100%,480px);margin:auto}.pitch svg{display:block;border-radius:16px}.editable [data-player]{touch-action:none;cursor:grab}.side{width:64px}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:12px 4px;border-bottom:1px solid var(--line)}th{color:var(--muted)}
 fieldset{min-width:0;margin:0}.badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.badges .card{gap:4px}.badges small{color:var(--accent);font-weight:800}
+canvas{width:100%;height:auto;border-radius:14px}

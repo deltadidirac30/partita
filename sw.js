@@ -1,5 +1,5 @@
-const VERSION='partita-v0.7.0'
-const shell=['js/views/score.js','js/views/keeper.js','js/views/lineup.js','js/pwa.js','js/views/alerts.js','js/views/matches.js','vendor/leaflet/leaflet.js','vendor/leaflet/leaflet.css','./','index.html','style.css','manifest.webmanifest','icons/stadio.svg','icons/mark.svg','icons/icon-192.png','icons/icon-512.png','fonts/barlow.woff2','fonts/manrope.woff2','vendor/supabase.js','js/config.js','js/core.js','js/views/account.js','js/app.js']
+const VERSION='partita-v0.8.0'
+const shell=['js/activity.js','vendor/fit/fit-parser.js','vendor/fit/profile.js','vendor/fit/binary.js','vendor/fit/fit.js','vendor/fit/fit-encoder.js','vendor/fit/profile-lookup-data.js','vendor/fit/raw-message-reader.js','vendor/fit/profile-lookup.js','vendor/fit/messages.js','vendor/fit/helper.js','js/views/run.js','js/views/score.js','js/views/keeper.js','js/views/lineup.js','js/pwa.js','js/views/alerts.js','js/views/matches.js','vendor/leaflet/leaflet.js','vendor/leaflet/leaflet.css','./','index.html','style.css','manifest.webmanifest','icons/stadio.svg','icons/mark.svg','icons/icon-192.png','icons/icon-512.png','fonts/barlow.woff2','fonts/manrope.woff2','vendor/supabase.js','js/config.js','js/core.js','js/views/account.js','js/app.js']
 self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(shell))))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('partita-v')&&key!==VERSION)await caches.delete(key)

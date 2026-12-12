@@ -64,3 +64,4 @@ Dopo le migration, esegui `supabase functions deploy send-push --use-api`. La co
 - 5. Campo SVG, moduli, bilanciamento, trascinamento e PNG in js/views/lineup.js. set_lineup salva entrambe le squadre insieme.
 - 6. Turni in porta e timer in js/views/keeper.js. La schermata usa l’orario della partita e chiede il blocco dello spegnimento, se supportato.
 - 7. Punteggio e marcatori in js/views/score.js. La RPC statistics aggrega presenze, esiti, medie, classifiche, serie e premi per stagione.
+- 8. File FIT/GPX letti da js/activity.js. La scheda Corsa permette di regolare centro, dimensioni e orientamento del campo, vedere la heatmap e cancellare i propri dati. Nessuna integrazione Garmin attiva.
