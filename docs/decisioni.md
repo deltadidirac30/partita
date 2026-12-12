@@ -6,3 +6,4 @@
 - Una modifica a meno di due ore dall’inizio fa scadere subito la riserva. Il job libera i posti al passaggio successivo.
 - Le preferenze valgono sia per la campanella sia per le push. I promemoria partono dalle 18 (Europe/Rome) del giorno prima e da due ore prima del calcio d’inizio. I due invii sono unici anche se cambia l’orario.
 - Per bilanciare le squadre si confrontano 500 divisioni casuali dando priorità ai portieri. Un pareggio vale mezza vittoria, chi è nuovo parte dal 50%. Un nuovo salvataggio azzera i turni in porta.
+- Il timer segue il calcio d’inizio programmato. Suono, vibrazione e Wake Lock dipendono dal dispositivo e dalla pagina in primo piano.
