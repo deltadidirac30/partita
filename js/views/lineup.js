@@ -108,7 +108,7 @@ function arrange(players, team, formation) {
 }
 const height = (m) => (m.format > 7 ? 780 : m.format > 5 ? 660 : 528)
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b))
-function art(m, players) {
+function art(m, players, photos = true) {
   const h = height(m)
   const color = getComputedStyle(document.documentElement).getPropertyValue('--pitch').trim()
   const ctx = document.createElement('canvas').getContext('2d')
@@ -170,7 +170,12 @@ function art(m, players) {
  <circle r="21" cy="2" fill="#000" opacity=".14"/>
  <circle r="20" stroke="#fff" stroke-opacity=".5" stroke-width="1.5" fill="${p.team === 'A' ? '#f6f6f2' : '#161816'}"/>
  ${p.guest_id ? `<circle r="16.5" stroke="${p.team === 'A' ? '#141614' : '#fff'}" stroke-dasharray="3 2" fill="none"/>` : ''}
- <text y="5" font-weight="600" font-size="14" fill="${p.team === 'A' ? '#141614' : '#fff'}">${esc(initials(p.name))}</text>
+ ${
+   photos && p.photo
+     ? `<clipPath id="face-${p.id}"><circle r="17"/></clipPath><image href="${esc(p.photo)}" x="-17" y="-17" width="34" height="34" preserveAspectRatio="xMidYMid slice" clip-path="url(#face-${p.id})"/>
+ <circle r="18.2" fill="none" stroke="${p.team === 'A' ? '#f6f6f2' : '#161816'}" stroke-width="3"/>`
+     : `<text y="5" font-weight="600" font-size="14" fill="${p.team === 'A' ? '#141614' : '#fff'}">${esc(initials(p.name))}</text>`
+ }
  ${label(p)}</g></g>`,
    )
    .join('')}</svg>`
@@ -219,6 +224,7 @@ export async function lineup({ m, confirmed, manager }) {
     vote: p.guest_id ? (p.rating ?? null) : (skills[p.user_id] ?? null),
     id: p.id,
     name: p.profiles?.nickname || 'Ex membro',
+    photo: p.profiles?.photo_url?.startsWith('https://') ? p.profiles.photo_url : null,
     role: p.pitch_role,
     x: p.pitch_x,
     y: p.pitch_y,
@@ -262,7 +268,7 @@ export async function lineup({ m, confirmed, manager }) {
      : ''
  }`
     $('#manual')?.addEventListener('toggle', (e) => (manual = e.target.open))
-    on('#share', () => share(art(m, players), height(m)))
+    on('#share', () => share(art(m, players, false), height(m)))
     if (!can) return
     if (landed) document.querySelector(`[data-player="${landed}"]`)?.classList.add('landed')
     on(

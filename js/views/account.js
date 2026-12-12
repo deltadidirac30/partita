@@ -27,6 +27,7 @@ import {
   peerScores,
   icon,
   cached,
+  initials,
 } from '../core.js'
 const nick = (value) =>
   field(
@@ -280,34 +281,153 @@ export async function profile() {
   })
   task(preferences)
 }
+// Campo di casa, albo del gruppo e numeri di ciascuno: arrivano dopo il primo disegno.
+async function groupExtras(g) {
+  const [fields, stats] = await Promise.all([
+    result(db.from('fields').select('id,name').eq('group_id', g.id).order('name')),
+    cached('stats:' + g.id + ':all', () =>
+      rpc('statistics', { p_group: g.id, p_season: null }),
+    ).catch(() => null),
+  ])
+  if (!$('#records')) return
+  const home = fields.find((f) => f.id === g.home_field_id)
+  if (home) {
+    $('#home-chip').hidden = false
+    $('#home-chip').textContent = 'Campo di casa: ' + home.name
+  }
+  $('#home-field').innerHTML = options(
+    { '': 'Nessuno', ...Object.fromEntries(fields.map((f) => [f.id, f.name])) },
+    g.home_field_id || '',
+  )
+  const people = (stats?.players || []).filter((p) => !p.external)
+  for (const p of people) {
+    const el = document.querySelector(`[data-line="${p.user_id}"]`)
+    if (el) el.textContent = `${p.played} presenze · ${p.goals} gol · ${p.assists} assist`
+  }
+  const member = (id) => s.members.find((m) => m.user_id === id)?.profiles
+  const best = (key, min = 1, filter = () => true) =>
+    people.filter((p) => Number(p[key]) >= min && filter(p)).sort((a, b) => b[key] - a[key])[0]
+  const tiles = [
+    ['Capocannoniere', best('goals'), (p) => p.goals + ' gol'],
+    ['Re degli assist', best('assists'), (p) => p.assists + ' assist'],
+    ['Sempre presente', best('played'), (p) => p.played + ' presenze'],
+    ['Talismano', best('rate', 0, (p) => p.played >= 3), (p) => vote(p.rate) + '% vittorie'],
+  ].filter(([, p]) => p)
+  const games = Math.max(0, ...people.map((p) => p.played))
+  if (!tiles.length) return
+  $('#records').hidden = false
+  $('#records').innerHTML =
+    `<div class="split"><h2>Albo del gruppo</h2><a href="#statistiche">Tutte ${icon('next', 16)}</a></div>
+ <div class="tiles">${tiles
+   .map(
+     ([
+       label,
+       p,
+       value,
+     ]) => `<div class="tile">${avatar(member(p.user_id) || { nickname: p.nickname })}
+ <small>${label}</small><strong>${esc(p.nickname)}</strong><span class="mono">${esc(value(p))}</span></div>`,
+   )
+   .join('')}</div>
+ ${(stats?.badges || []).length ? `<div class="chips">${stats.badges.map((b) => `<span class="prize">${icon('trophy', 15)}${esc(b.label)} · ${esc(b.nickname)}</span>`).join('')}</div>` : ''}`
+}
+const crest = (g, size = '') =>
+  g?.crest_url?.startsWith('https://')
+    ? `<span class="crest ${size}"><img src="${esc(g.crest_url)}" alt=""></span>`
+    : `<span class="crest ${size} tone-${esc(g?.color || 'green')}">${esc(initials(g?.name))}</span>`
 export function groups() {
   const g = s.group
   const owner = g?.created_by === s.user.id
-  $('main').innerHTML = `<h1>Gruppo</h1>${
-    g
-      ? `<section class="card"><h2>${esc(g.name)}</h2><small>Codice invito</small><strong class="big">${esc(g.invite_code)}</strong>
- <button id="copy" class="primary">Copia link di invito</button>${s.admin ? '<button data-op="renew">Rigenera codice</button>' : ''}</section>
- <section class="card"><h2>Membri · ${s.members.length}</h2>${s.members
-   .map(
-     (
-       m,
-     ) => `<div class="row wrap">${avatar(m.profiles)}<div class="grow">${esc(m.profiles.nickname)}<br><small>${g.created_by === m.user_id ? 'Titolare' : m.role === 'admin' ? 'Admin' : roles[m.profiles.preferred_role] || 'Membro'}</small></div>
+  const since = g
+    ? new Date(g.created_at).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
+    : ''
+  const memberRow = (
+    m,
+  ) => `<div class="person row">${avatar(m.profiles)}<div class="grow">${esc(m.profiles.nickname)}
+ <small>${[g.created_by === m.user_id ? 'Titolare' : m.role === 'admin' ? 'Admin' : '', roles[m.profiles.preferred_role], m.profiles.shirt_number != null ? 'n. ' + m.profiles.shirt_number : ''].filter(Boolean).join(' · ') || 'Membro'}</small>
+ <small data-line="${m.user_id}"></small></div>
  ${
    s.admin && m.user_id !== s.user.id && (owner || m.role !== 'admin')
      ? `<details class="management"><summary>Gestisci</summary>
  ${owner ? `<button data-op="${m.role === 'admin' ? 'demote' : 'promote'}" data-id="${m.user_id}">${m.role === 'admin' ? 'Revoca admin' : 'Nomina admin'}</button>` : ''}
  <button data-op="remove" data-id="${m.user_id}" class="danger">Rimuovi</button></details>`
      : ''
- }</div>`,
+ }</div>`
+  $('main').innerHTML = g
+    ? `<section class="card group-hero tone-soft-${esc(g.color || 'green')}">
+ <div class="row">${crest(g, 'large')}<div class="grow"><h1>${esc(g.name)}</h1>${g.motto ? `<p class="motto">“${esc(g.motto)}”</p>` : ''}</div></div>
+ <div class="chips"><span>${s.members.length} ${s.members.length === 1 ? 'membro' : 'membri'}</span><span>Dal ${esc(since)}</span><span id="home-chip" hidden></span></div>
+ ${s.admin ? '<button id="edit-group" class="quiet">Personalizza il gruppo</button>' : ''}</section>
+ <form id="group-form" class="card" hidden><h2>Personalizza il gruppo</h2>
+ ${field('Nome', 'name', 'text', g.name, 'required minlength="2" maxlength="60"')}
+ ${field('Motto', 'motto', 'text', g.motto || '', 'maxlength="80" placeholder="Es. Mai una partita persa a tavolino"')}
+ <div><span class="label">Colore</span><div class="tones">${Object.entries(tones)
+   .map(
+     ([k, label]) =>
+       `<label class="tone tone-${k}" title="${label}"><input type="radio" name="color" value="${k}" ${(g.color || 'green') === k ? 'checked' : ''} aria-label="${label}"></label>`,
    )
-   .join('')}
- <button class="danger" data-op="remove" data-id="${s.user.id}">Esci dal gruppo</button></section>`
-      : '<p>Crea il primo gruppo o usa un invito degli amici.</p>'
-  }
- ${g && s.members.length > 1 ? `<details class="card block" id="peers"><summary class="line">Vota i compagni<small>Anonimo: si vede solo la media, quando i voti sono almeno due</small></summary><div id="peer-list"><p class="inset muted">Caricamento…</p></div></details>` : ''}
- <div id="links"></div><form id="new" class="card">${field('Nome del nuovo gruppo', 'name', 'text', '', 'required minlength="2" maxlength="60"')}<button class="primary">Crea gruppo</button></form>
+   .join('')}</div></div>
+ <div><span class="label">Stemma</span><div class="row">${crest(g)}<label class="btn grow" for="crest">${g.crest_url ? 'Cambia immagine' : 'Carica un’immagine'}</label><input type="file" id="crest" accept="image/*" hidden></div>
+ ${g.crest_url ? '<button type="button" id="no-crest" class="quiet">Togli l’immagine</button>' : ''}</div>
+ <label>Campo di casa<select name="home" id="home-field"><option value="">Nessuno</option></select></label>
+ <div class="row"><button type="button" id="cancel-group" class="grow">Annulla</button><button class="primary grow">Salva</button></div></form>
+ <section class="card records" id="records" hidden></section>
+ <section class="card block"><h2>Rosa · ${s.members.length}</h2>${s.members.map(memberRow).join('')}
+ <div class="inset"><button class="danger quiet" data-op="remove" data-id="${s.user.id}">Esci dal gruppo</button></div></section>
+ <section class="card invite"><h2>Invita gli amici</h2><div class="split"><span class="mono code">${esc(g.invite_code)}</span>
+ <button id="copy" class="primary">${icon('copy', 18)} Copia link</button></div>
+ ${s.admin ? '<button data-op="renew" class="quiet">Rigenera il codice</button>' : ''}</section>
+ ${s.members.length > 1 ? `<details class="card block" id="peers"><summary class="line">Vota i compagni<small>Anonimo: si vede solo la media, quando i voti sono almeno due</small></summary><div id="peer-list"><p class="inset muted">Caricamento…</p></div></details>` : ''}
+ <div id="links"></div>
+ <details class="card"><summary>Crea o entra in un altro gruppo</summary>
+ <form id="new">${field('Nome del nuovo gruppo', 'name', 'text', '', 'required minlength="2" maxlength="60"')}<button class="primary">Crea gruppo</button></form>
+ <form id="join">${field('Codice invito', 'code')}<button>Entra nel gruppo</button></form></details>`
+    : `<h1>Gruppo</h1><p>Crea il primo gruppo o usa un invito degli amici.</p>
+ <form id="new" class="card">${field('Nome del nuovo gruppo', 'name', 'text', '', 'required minlength="2" maxlength="60"')}<button class="primary">Crea gruppo</button></form>
  <form id="join" class="card">${field('Codice invito', 'code')}<button>Entra nel gruppo</button></form>`
+  if (g) task(() => groupExtras(g))
   if (s.admin) task(linkPanel)
+  let crestUrl = g?.crest_url || ''
+  on('#edit-group', () => {
+    $('#group-form').hidden = false
+    $('#group-form').scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+  on('#cancel-group', () => ($('#group-form').hidden = true))
+  on(
+    '#crest',
+    async (el) => {
+      const file = el.files?.[0]
+      if (!file) return
+      const path = `${s.user.id}/${crypto.randomUUID()}.jpg`
+      await result(
+        db.storage
+          .from('avatars')
+          .upload(path, await shrink(file), { contentType: 'image/jpeg', upsert: false }),
+      )
+      crestUrl = db.storage.from('avatars').getPublicUrl(path).data.publicUrl
+      el.closest('div').querySelector('.crest').outerHTML =
+        `<span class="crest"><img src="${esc(crestUrl)}" alt=""></span>`
+      toast('Immagine pronta: premi Salva')
+    },
+    'change',
+  )
+  on('#no-crest', (b) => {
+    crestUrl = ''
+    b.remove()
+    toast('Immagine tolta: premi Salva')
+  })
+  submit('#group-form', async ({ name, motto, color, home }) => {
+    await rpc('update_group', {
+      p_group: g.id,
+      p_name: name,
+      p_motto: motto,
+      p_color: color,
+      p_crest: crestUrl,
+      p_home: home || null,
+    })
+    invalidate()
+    toast('Gruppo aggiornato')
+    await s.render()
+  })
   on(
     '#peers',
     async (el) => {

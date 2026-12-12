@@ -317,4 +317,9 @@ const before = (await run(`select count(*)::int n from notifications where user_
 await as(2, `select resend_arrival('${day3}')`)
 assert.equal((await run(`select count(*)::int n from notifications where user_id='${users[p1]}' and type='arrival'`))[0].n, before + 1)
 console.log('Notifiche essenziali verificate')
+// Identità del gruppo: solo admin
+await assert.rejects(as(p1, `select update_group('${g}','Nuovo','','blue',null,null)`))
+await as(2, `select update_group('${g}','Calcetto del giovedì','Mai una partita persa a tavolino','green',null,'${f}')`)
+assert.equal((await as(p1, `select motto, color, home_field_id from groups where id='${g}'`)).color, 'green')
+console.log('Gruppo personalizzato verificato')
 await db.close()

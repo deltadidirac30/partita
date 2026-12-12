@@ -1556,3 +1556,121 @@ summary.sub-head {
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
+
+/* Gruppo ---------------------------------------------------------------------- */
+.tone-soft-stone {
+  --tone: #a8a49a;
+}
+.tone-soft-green {
+  --tone: #2f7a52;
+}
+.tone-soft-blue {
+  --tone: #3a6fc4;
+}
+.tone-soft-violet {
+  --tone: #7656c2;
+}
+.tone-soft-red {
+  --tone: #c2443b;
+}
+.tone-soft-orange {
+  --tone: #d0752f;
+}
+.tone-soft-yellow {
+  --tone: #c9a224;
+}
+.tone-soft-black {
+  --tone: #1c1f1d;
+}
+.group-hero {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tone, #2f7a52) 22%, var(--surface)) 0%,
+    var(--surface) 75%
+  );
+  gap: 14px;
+}
+.group-hero h1 {
+  font-size: 26px;
+}
+.group-hero .chips {
+  margin-top: 0;
+}
+.group-hero .chips span {
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+.crest {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-weight: 600;
+  overflow: hidden;
+  letter-spacing: -0.02em;
+}
+.crest.large {
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
+  font-size: 26px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+}
+.crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.records > .split {
+  padding: 0;
+  min-height: 0;
+}
+.records .split a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tile {
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.tile .avatar {
+  margin-bottom: 6px;
+}
+.tile small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.tile strong {
+  font-size: 15px;
+}
+.tile .mono {
+  color: var(--accent);
+}
+.invite .split {
+  padding: 0;
+  min-height: 0;
+}
+.invite .code {
+  font-size: 20px;
+  letter-spacing: 0.08em;
+}
+.invite button.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-line]:empty {
+  display: none;
+}
