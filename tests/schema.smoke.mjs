@@ -113,14 +113,15 @@ await saveTeam(0)
 assert.equal((await run('select * from match_lineups')).length, 2)
 console.log('Formazione verificata')
 if (files.length < 7) process.exit()
-const generate = (idx) =>
-  as(
-    0,
-    `select generate_goalkeeper_turns('${m}',30,'{"A":["${users[0]}","${users[idx]}"],"B":["${users[11]}","${users[4]}"]}',false)`,
-  )
+const generate = (idx,actor=0) => {
+ const order={A:[0,idx,0,idx,0,idx].map(i=>users[i]),B:[11,4,11,4,11,4].map(i=>users[i])}
+ return as(actor, `select generate_goalkeeper_turns('${m}',10,'${JSON.stringify(order)}',false)`)
+}
 await assert.rejects(generate(0))
+await assert.rejects(generate(3,3))
 await generate(3)
-assert.equal((await run('select * from goalkeeper_turns')).length, 4)
+assert.equal((await run('select * from goalkeeper_turns')).length, 12)
+assert.equal((await run("select * from notifications where type='keeper_draw'")).length,4)
 console.log('Rotazione verificata')
 if (files.length < 8) process.exit()
 await run("update matches set starts_at=now()-interval '2 hours'")

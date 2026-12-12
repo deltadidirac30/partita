@@ -556,3 +556,6 @@ input[type='range'] {
   padding: 6px 12px;
   min-width: 44px;
 }
+.segments{display:flex;background:var(--bg);border-radius:12px;padding:3px}.segments label{flex:1;position:relative;cursor:pointer}.segments input{position:absolute;opacity:0}.segments span{display:grid;place-items:center;min-height:44px}.segments :checked+span{background:var(--card);border-radius:10px}.current{background:var(--bg);color:var(--accent)}.past{opacity:.5}
+#remaining{font-size:30px}.turn-table td{overflow:hidden}.turn-table td span{display:block}
+@media(prefers-reduced-motion:no-preference){.rolled td span{animation:roll .6s ease-out}@keyframes roll{0%,34%,68%{transform:translateY(-125%)}30%,64%{transform:translateY(125%)}100%{transform:none}}}

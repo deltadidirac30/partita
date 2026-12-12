@@ -88,3 +88,8 @@ export const paths = {
 }
 export const icon = (k) =>
   `<svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
+export function segments(name,values,selected,label){
+ const pairs=Array.isArray(values)?values.map(v=>[v,v]):Object.entries(values)
+ return `<div class="segments" role="radiogroup" aria-label="${esc(label)}">${pairs.map(([v,text])=>`<label><input type="radio" name="${esc(name)}" value="${esc(v)}" ${v==selected?'checked':''}><span>${esc(text)}</span></label>`).join('')}</div>`
+}
+paths.dice='M6 3H18Q21 3 21 6V18Q21 21 18 21H6Q3 21 3 18V6Q3 3 6 3M8 8h.1M12 12h.1M16 16h.1'

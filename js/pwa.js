@@ -1,5 +1,6 @@
 import { db, state as s, $, result, rpc, toast, on, task, SUPABASE_URL } from './core.js'
 const types = {
+  keeper_draw: 'Sorteggio dei portieri',
   match_created: 'Nuove partite',
   match_changed: 'Modifiche e riconferme',
   match_cancelled: 'Annullamenti',
