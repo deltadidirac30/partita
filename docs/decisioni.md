@@ -34,3 +34,4 @@
 - Notifiche: si possono silenziare solo sorteggio portieri, squadre pronte e risultati; tutto il resto arriva sempre e il pulsante per disattivare le push sul dispositivo non c’è più.
 - Sul campo il pallino mostra la foto profilo con un anello chiaro o scuro per la squadra; nell'immagine da condividere restano le iniziali (le foto esterne non si possono disegnare nel PNG).
 - Gruppo: stemma (immagine nello stesso spazio delle foto profilo), colore, motto e campo di casa li cambiano gli admin con «Personalizza il gruppo». La pagina mostra l'albo del gruppo (capocannoniere, assist, presenze, talismano su tutte le stagioni e i premi), la rosa con i numeri di ciascuno e l'invito; creare o entrare in un altro gruppo è in fondo, chiuso.
+- Al centro della barra in basso c'è «Prossima»: apre la partita in programma più vicina del gruppo (anche quella in corso, fino a tre ore dopo l'inizio). Se non ce ne sono porta alle Partite con un avviso.

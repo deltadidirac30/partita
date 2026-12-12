@@ -1674,3 +1674,34 @@ summary.sub-head {
 [data-line]:empty {
   display: none;
 }
+
+/* Scorciatoia alla prossima partita, al centro della barra */
+nav a.next-match {
+  color: var(--ink);
+  font-weight: 600;
+}
+nav a.next-match > span {
+  width: 46px;
+  height: 46px;
+  margin-top: -18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #fff;
+  box-shadow:
+    0 0 0 4px var(--bg),
+    0 6px 16px rgb(0 0 0 / 0.18);
+}
+nav a.next-match[aria-current] > span {
+  background: var(--ink);
+  color: var(--bg);
+}
+:root[data-theme='dark'] nav a.next-match > span {
+  color: #0f1110;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) nav a.next-match > span {
+    color: #0f1110;
+  }
+}

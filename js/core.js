@@ -1,4 +1,7 @@
 import icons from '../vendor/icons.js'
+// Pallone da calcio disegnato con lo stesso tratto delle icone Lucide.
+icons.football =
+  '<circle cx="12" cy="12" r="10"/><path d="m12 7.5 4.3 3.1-1.6 5h-5.4l-1.6-5z"/><path d="M12 2v5.5M16.3 10.6l5.2-1.8M14.7 15.6l3.2 4.4M9.3 15.6 6.1 20M7.7 10.6 2.5 8.8"/>'
 export const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SITE_URL } = window.PARTITA_CONFIG
 export const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true },

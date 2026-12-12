@@ -15,6 +15,7 @@ import {
   rpc,
   on,
   task,
+  toast,
 } from './core.js'
 import { login, profile, groups } from './views/account.js'
 const params = new URLSearchParams(location.search)
@@ -31,6 +32,23 @@ const views = {
   partita: detail,
   profilo: profile,
   gruppo: groups,
+  prossima: nextMatch,
+}
+// Scorciatoia della barra in basso: apre la partita più vicina del gruppo.
+async function nextMatch() {
+  const [m] = await result(
+    db
+      .from('matches')
+      .select('id')
+      .eq('group_id', s.group.id)
+      .eq('status', 'scheduled')
+      .gt('starts_at', new Date(Date.now() - 3 * 3600000).toISOString())
+      .order('starts_at')
+      .limit(1),
+  )
+  s.nextId = m?.id
+  location.replace('#' + (m ? 'partita/' + m.id : 'partite'))
+  if (!m) toast('Nessuna partita in programma: creane una')
 }
 async function render() {
   s.cleanup?.()
@@ -63,7 +81,11 @@ async function render() {
   s.members = s.group
     ? await cached('members:' + s.group.id, () =>
         result(
-          db.from('group_members').select('*,profiles(*)').eq('group_id', s.group.id).order('joined_at'),
+          db
+            .from('group_members')
+            .select('*,profiles(*)')
+            .eq('group_id', s.group.id)
+            .order('joined_at'),
         ),
       )
     : []
@@ -80,17 +102,25 @@ async function render() {
  <div class="selector"></div><main></main><nav><div class="nav">${[
    'Partite',
    'Gruppo',
+   'Prossima',
    'Statistiche',
    'Profilo',
  ]
    .map((label) => {
      const key = label.toLowerCase()
-     return `<a href="#${key}">${icon(key)}${label}</a>`
+     return key === 'prossima'
+       ? `<a href="#prossima" class="next-match"><span>${icon('football', 24)}</span>${label}</a>`
+       : `<a href="#${key}">${icon(key)}${label}</a>`
    })
    .join('')}</div></nav>`
     task(watch)
   }
-  const active = ['modifica', 'partita', 'nuova'].includes(page) ? 'partite' : page
+  const active =
+    page === 'partita' && id && id === s.nextId
+      ? 'prossima'
+      : ['modifica', 'partita', 'nuova'].includes(page)
+        ? 'partite'
+        : page
   for (const a of document.querySelectorAll('nav a')) {
     if (a.hash === '#' + active) a.setAttribute('aria-current', 'page')
     else a.removeAttribute('aria-current')
@@ -165,7 +195,11 @@ document.addEventListener('visibilitychange', () => {
     s.render()
 })
 db.auth.onAuthStateChange((event, session) => {
-  if (event === 'INITIAL_SESSION' || s.user?.id !== session?.user.id || event === 'PASSWORD_RECOVERY') {
+  if (
+    event === 'INITIAL_SESSION' ||
+    s.user?.id !== session?.user.id ||
+    event === 'PASSWORD_RECOVERY'
+  ) {
     invalidate()
     s.unwatch?.()
     if (s.user?.id && s.user.id !== session?.user.id) {
