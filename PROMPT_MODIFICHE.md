@@ -6,8 +6,8 @@
 
 L'app funziona e piace com'è come struttura, in particolare il campo disegnato con i giocatori sopra.
 Dopo la prima prova servono **quattro modifiche funzionali** e una **rifinitura dello stile**. Leggi
-`AGENTS.md`, poi `DESIGN.md` e apri `docs/design/riferimento.html` nel browser (screenshot in
-`docs/design/riferimento.png`). Lavora nell'ordine qui sotto, con un commit per punto, e scrivi in
+`AGENTS.md`, poi `DESIGN.md` e guarda `docs/design/riferimento.png` (sorgente HTML in
+`docs/design/riferimento.html`). Lavora nell'ordine qui sotto, con un commit per punto, e scrivi in
 `docs/decisioni.md` ogni scelta che prendi da solo.
 
 ## 1. Sorteggio dell'ordine dei portieri (oggi non si trova)

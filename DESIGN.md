@@ -1,7 +1,7 @@
 # DESIGN.md — stile di Partita
 
-Riferimento visivo: `docs/design/riferimento.png` (sorgente `docs/design/riferimento.html`, si apre nel
-browser). Mostra Riepilogo, Squadre e Turni in porta.
+Riferimento visivo: `docs/design/riferimento.png` (sorgente in `docs/design/riferimento.html`: senza i font Geist nel repo si vede con un font di
+ripiego, quindi fa fede il PNG). Mostra Riepilogo, Squadre e Turni in porta.
 
 ## L'idea
 **Semplice ma curata.** L'app resta essenziale: poche schermate, poche cose per schermata. Quello che
