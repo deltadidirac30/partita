@@ -26,3 +26,4 @@
 - La barra dell'equilibrio somma i voti di ciascuna squadra; chi non ha voto vale la media degli altri. Fino a 2,5 punti di scarto dal 50% le squadre sono equilibrate, fino a 6 c'è un leggero vantaggio. «Bilancia» dà la precedenza ai voti, poi a portieri, ruoli e vittorie passate.
 - Il link di pagamento usato per una partita diventa quello del campo e si propone da solo la volta dopo. Gli orari si scelgono ogni 30 minuti dalle 7:00 alle 23:30.
 - Il tema si sceglie nel profilo (automatico, chiaro, scuro) e resta sul dispositivo.
+- L'avviso di campo e spogliatoio arriva a tutti gli iscritti con account, compreso chi lo scrive (prima chi lo scriveva era escluso e pensava che non partisse). Si può reinviare come promemoria al massimo una volta al minuto; i promemoria automatici della sera prima e di due ore prima riportano campo e spogliatoio se già noti. Le push con lo stesso tag suonano di nuovo (renotify).

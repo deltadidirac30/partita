@@ -268,7 +268,14 @@ await assert.rejects(as(p1, `select set_arrival('${day3}','2','B')`))
 assert.equal((await as(2, `select set_arrival('${day3}','2','B') n`)).n, 3)
 const arrival = (await run(`select payload->>'body' b from notifications where type='arrival' limit 1`))[0].b
 assert.match(arrival, /^Campo 2, spogliatoio B · Arena/)
-assert.equal((await as(2, `select set_arrival('${day3}','2','B') n`)).n, 0)
+await assert.rejects(as(2, `select set_arrival('${day3}','2','B')`))
+await assert.rejects(as(p1, `select resend_arrival('${day3}')`))
+await run(`update matches set arrival_sent_at=now()-interval '2 minutes' where id='${day3}'`)
+assert.equal((await as(2, `select resend_arrival('${day3}') n`)).n, 3)
+assert.equal(
+  (await run(`select count(*)::int n from notifications where type='arrival' and payload->>'body' like 'Promemoria%'`))[0].n,
+  3,
+)
 await as(p1, `insert into skills(user_id,shooting,passing,running,strength,mindset,heart) values('${users[p1]}',5,4,3,2,1,3)`)
 assert.equal(Number((await as(p2, `select overall from skills where user_id='${users[p1]}'`)).overall), 3)
 await assert.rejects(

@@ -1,4 +1,4 @@
-const VERSION = 'partita-v2.1.0'
+const VERSION = 'partita-v2.1.1'
 const shell = [
   'js/views/guests.js',
   'js/views/overview.js',
@@ -94,6 +94,8 @@ self.addEventListener('push', (e) => {
     self.registration.showNotification(title, {
       body,
       tag,
+      // Con lo stesso tag la notifica sostituisce la precedente: deve comunque suonare.
+      renotify: !!tag,
       icon: 'icons/icon-192.png',
       data: { url, payment },
       actions,

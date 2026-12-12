@@ -58,7 +58,8 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
  <small>Quando arrivi e sai dove si gioca, scrivilo qui: avvisiamo subito tutti gli iscritti.</small>
  <div class="row"><label class="grow">Campo<input name="pitch" maxlength="40" placeholder="Es. 2" value="${esc(m.pitch_label || '')}" autocomplete="off"></label>
  <label class="grow">Spogliatoio<input name="locker" maxlength="40" placeholder="Es. B" value="${esc(m.locker_room || '')}" autocomplete="off"></label></div>
- <button class="primary">${arrival(m) ? 'Aggiorna e avvisa' : 'Salva e avvisa'}</button></form>`
+ <button class="primary">${arrival(m) ? 'Aggiorna e avvisa' : 'Salva e avvisa'}</button>
+ ${arrival(m) ? `<button type="button" id="resend">${icon('bell', 18)} Invia di nuovo il promemoria</button>${m.arrival_sent_at ? `<small>Ultimo avviso alle ${new Date(m.arrival_sent_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} a tutti gli iscritti, te compreso.</small>` : ''}` : ''}</form>`
       : ''
   $('#panel').innerHTML = `<div id="changes"></div>${today ? onSite : ''}
  <section class="card block"><div class="inset">
@@ -102,6 +103,11 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
       p_locker: locker,
     })
     toast(sent ? `Avvisati ${sent} ${sent === 1 ? 'giocatore' : 'giocatori'}` : 'Salvato')
+    await s.render()
+  })
+  on('#resend', async () => {
+    const sent = await rpc('resend_arrival', { p_match: m.id })
+    toast(`Promemoria inviato a ${sent} ${sent === 1 ? 'giocatore' : 'giocatori'}`)
     await s.render()
   })
   on('[data-action]', (b) => manage(b.dataset.action, b.dataset.player, b.dataset.value === 'true'))
