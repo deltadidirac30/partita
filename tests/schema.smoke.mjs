@@ -469,5 +469,19 @@ assert.match(nudges.find((x) => x.user_id === users[p2]).b, /una maglia chiara e
 await assert.rejects(as(2, `select send_nudge('${day6}','leave')`), /appena inviato/)
 await run(`update matches set nudge_sent_at=now()-interval '2 minutes' where id='${day6}'`)
 assert.equal((await as(2, `select send_nudge('${day6}','leave') n`)).n, 2)
+// Etichette di campo e spogliatoio
+for (const [pitch, locker, text] of [
+  ['4', '13-14', 'Campo 4, spogliatoio 13-14'],
+  ['2', 'B', 'Campo 2, spogliatoio B'],
+  ['Campo centrale', 'Spogliatoi 1 e 2', 'Campo centrale, Spogliatoi 1 e 2'],
+])
+  assert.equal(
+    (
+      await run(
+        `select concat_ws(', ',private.place_label('${pitch}','Campo'),private.place_label('${locker}','spogliatoio')) t`,
+      )
+    )[0].t,
+    text,
+  )
 console.log('Avvisi pronti verificati')
 await db.close()

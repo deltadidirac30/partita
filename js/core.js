@@ -191,9 +191,11 @@ export function applyLook(style = localStorage.style, theme = localStorage.theme
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg)
 }
 export const setTheme = (theme) => applyLook(localStorage.style, theme)
-// "2" diventa "Campo 2", "B" diventa "Spogliatoio B": come nelle notifiche.
+// "2" diventa "Campo 2", "13-14" diventa "Spogliatoio 13-14": come nelle notifiche.
+// Se la parola è già scritta ("Campo centrale", "Spogliatoi 1 e 2") il testo resta com'è.
 export function arrival(m) {
-  const label = (v, prefix) => (!v ? '' : /^[0-9A-Za-z]{1,3}$/.test(v) ? prefix + ' ' + v : v)
+  const label = (v, prefix) =>
+    !v ? '' : v.toLowerCase().includes(prefix.slice(0, -1).toLowerCase()) ? v : prefix + ' ' + v
   return [label(m.pitch_label, 'Campo'), label(m.locker_room, 'Spogliatoio')]
     .filter(Boolean)
     .join(' · ')
