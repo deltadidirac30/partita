@@ -1,9 +1,9 @@
-// Nessun cartellino si sovrappone, in ogni formato, modulo e numero di iscritti.
+// Posti del modulo: cartellini separati, inversioni con scambio di ruolo, passaggi tra squadre.
 // Uso: node tests/pitch.mjs
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const source = readFileSync(new URL('../js/pitch.js', import.meta.url), 'utf8')
-const { ABOVE, BELOW, HEIGHT, WIDTH, bounds, dock, modernize, settle, slots } = await import(
+const { ABOVE, BELOW, HEIGHT, WIDTH, bounds, move, seat, slots, snap, target } = await import(
   'data:text/javascript,' + encodeURIComponent(source)
 )
 const presets = {
@@ -26,73 +26,99 @@ function check(blocks, name) {
         name + ' · cartellini sovrapposti',
       )
 }
-let cases = 0
-for (const [format, list] of Object.entries(presets)) {
-  const w = format > 8 ? 68 : 108
-  for (const a of list)
-    for (const b of list)
-      for (let n = 1; n <= format; n++) {
-        const blocks = ['A', 'B'].flatMap((team, i) => {
-          const places = slots(team, i ? b : a, n)
-          assert.equal(places.length, n)
-          return places.map((p) => ({ team, w, cx: p.x * WIDTH, cy: p.y * HEIGHT }))
-        })
-        const before = blocks.map((p) => [p.cx, p.cy])
-        settle(blocks)
-        check(blocks, `${format}: ${a} / ${b}, ${n} per squadra`)
-        // I moduli sono già ordinati: la correzione non deve spostarli in modo visibile.
-        blocks.forEach((p, i) =>
-          assert.ok(Math.hypot(p.cx - before[i][0], p.cy - before[i][1]) < 14, `${a} / ${b}`),
-        )
-        cases++
-      }
-}
-// Posizioni trascinate a caso, calcio a 5.
 let seed = 7
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-for (let k = 0; k < 500; k++) {
-  const blocks = Array.from({ length: 10 }, (_, i) => ({
-    team: i % 2 ? 'A' : 'B',
-    w: 60 + random() * 48,
-    cx: random() * WIDTH,
-    cy: random() * HEIGHT,
-  }))
-  check(settle(blocks), 'trascinamento ' + k)
+const blocks = (players) =>
+  players.map((p) => ({ team: p.team, w: p.w, cx: p.x * WIDTH, cy: p.y * HEIGHT }))
+const only = (p) => [p.team, p.slot, p.role, p.x, p.y]
+function setup(format, a, b) {
+  const places = { A: slots('A', a, format), B: slots('B', b, format) }
+  const players = ['A', 'B'].flatMap((team) =>
+    places[team].map((_, i) => ({ id: team + i, team, w: format > 8 ? 68 : 108 })),
+  )
+  for (const t of ['A', 'B'])
+    seat(
+      players,
+      places[t],
+      players.filter((p) => p.team === t),
+    )
+  return { places, players }
 }
-// Trascinando un giocatore nell'altra metà gli altri restano fermi e c'è posto anche in 6 contro 4.
+let cases = 0
+for (const [format, list] of Object.entries(presets))
+  for (const a of list)
+    for (const b of list) {
+      const name = `${format}: ${a} / ${b}`
+      const { places, players } = setup(Number(format), a, b)
+      assert.equal(players.length, format * 2)
+      check(blocks(players), name)
+      // Simmetria: ogni riga è speculare rispetto al centro.
+      for (const q of places.A)
+        assert.ok(
+          places.A.some((r) => r.y === q.y && Math.abs(r.x + q.x - 1) < 1e-9),
+          name,
+        )
+      // Compagni invertiti: si scambiano posto e ruolo, gli altri restano fermi.
+      for (let k = 0; k < 40; k++) {
+        const team = k % 2 ? 'A' : 'B'
+        const squad = players.filter((p) => p.team === team)
+        const p = squad[Math.floor(random() * squad.length)]
+        const q = squad[Math.floor(random() * squad.length)]
+        const before = new Map(players.map((x) => [x, only(x)]))
+        // Basta lasciarlo vicino, non esattamente sopra.
+        move(players, p, team, { x: q.x + 0.03, y: q.y - 0.02 }, places)
+        if (p !== q) {
+          assert.deepEqual(only(p), before.get(q), name)
+          assert.deepEqual(only(q), before.get(p), name)
+        }
+        for (const x of players) if (x !== p && x !== q) assert.deepEqual(only(x), before.get(x))
+      }
+      check(blocks(players), name + ' dopo le inversioni')
+      // Dopo il salvataggio (numeri a 32 bit) ognuno ritrova posto e ruolo.
+      const reloaded = players.map((p) => ({
+        ...p,
+        slot: undefined,
+        x: Math.fround(p.x),
+        y: Math.fround(p.y),
+      }))
+      for (const t of ['A', 'B']) snap(reloaded, t, places[t])
+      assert.deepEqual(reloaded.map(only), players.map(only), name)
+      cases++
+    }
+// Cambio di squadra: nessuno passa dall'altra parte al suo posto; a fine giro tornano 5 contro 5.
 for (const a of presets[5])
   for (const b of presets[5])
     for (let k = 0; k < 60; k++) {
-      const field = ['A', 'B'].flatMap((team, i) =>
-        slots(team, i ? b : a, 5).map((p) => ({ team, w: 92, cx: p.x * WIDTH, cy: p.y * HEIGHT })),
-      )
-      const [mover, ...rest] = field
-      const still = structuredClone(rest)
-      mover.team = 'B'
-      mover.cx = random() * WIDTH
-      mover.cy = (random() * HEIGHT) / 2
-      dock(mover, rest)
-      assert.deepEqual(rest, still)
-      check(field, `6 contro 4: ${a} / ${b}`)
+      const { places, players } = setup(5, a, b)
+      const p = players[Math.floor(random() * 5)]
+      const before = new Map(players.map((x) => [x, only(x)]))
+      const point = { x: 0.1 + random() * 0.8, y: 0.05 + random() * 0.4 }
+      assert.equal(target(players, p, 'B', point, places.B), -1)
+      move(players, p, 'B', point, places)
+      for (const x of players) if (x !== p) assert.deepEqual(only(x), before.get(x))
+      check(blocks(players.map((x) => ({ ...x, w: 92 }))), `6 contro 4: ${a} / ${b}`)
+      const q = players[5 + Math.floor(random() * 5)]
+      move(players, q, 'A', { x: random(), y: 0.6 + random() * 0.3 }, places)
+      for (const t of ['A', 'B'])
+        assert.deepEqual(
+          players
+            .filter((x) => x.team === t)
+            .map((x) => x.slot)
+            .sort(),
+          [0, 1, 2, 3, 4],
+        )
     }
-// Un 1-2-1 salvato con la vecchia disposizione si aggiorna; uno ritoccato a mano no.
-const saved = () =>
-  [
-    [0.5, 0.065],
-    [0.5, 0.065 + 0.335 / 3],
-    [0.25, 0.065 + 0.67 / 3],
-    [0.75, 0.065 + 0.67 / 3],
-    [0.5, 0.4],
-  ].map(([x, y]) => ({ team: 'B', x: Math.fround(x), y: Math.fround(y) }))
-const old = saved()
-modernize(old, 'B', '1-2-1')
+// Formazioni salvate con posizioni libere o con la vecchia disposizione: si agganciano al modulo.
+const old = [
+  [0.5, 0.065],
+  [0.52, 0.19],
+  [0.25, 0.288],
+  [0.7, 0.25],
+  [0.5, 0.4],
+].map(([x, y]) => ({ team: 'B', x, y }))
+snap(old, 'B', slots('B', '1-2-1', 5))
 assert.deepEqual(
-  old.map(({ x, y }) => [x, y]),
-  slots('B', '1-2-1', 5).map(({ x, y }) => [x, y]),
+  old.map((p) => p.role),
+  ['POR', 'DIF', 'CEN', 'CEN', 'ATT'],
 )
-const moved = saved()
-moved[2].x = 0.4
-const copy = structuredClone(moved)
-modernize(moved, 'B', '1-2-1')
-assert.deepEqual(moved, copy)
-console.log(cases + ' schieramenti e 500 trascinamenti senza sovrapposizioni')
+console.log(cases + ' combinazioni di moduli, inversioni e passaggi verificati')

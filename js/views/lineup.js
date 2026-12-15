@@ -1,5 +1,5 @@
 import { cached, state as s, $, esc, options, on, rpc, toast, vote, skillsOf } from '../core.js'
-import { HEIGHT, WIDTH, dock, modernize, settle, slots } from '../pitch.js'
+import { HEIGHT, WIDTH, move, seat, slots, snap, target } from '../pitch.js'
 import { poster, preview } from '../poster.js'
 import { teams, initials, segments, icon } from '../core.js'
 const presets = {
@@ -101,29 +101,17 @@ function balance(players, ratings) {
   }
   split?.forEach((p, i) => (p.team = i % 2 ? 'B' : 'A'))
 }
-function arrange(players, team, formation) {
+// Ordine nei posti del modulo secondo il ruolo preferito di ciascuno.
+function byRole(players, team, places) {
   const rest = players.filter((p) => p.team === team)
-  for (const slot of slots(team, formation, rest.length)) {
-    const idx = rest.findIndex((p) => roleFor(p) === slot.role)
+  const order = []
+  for (const place of places) {
+    if (!rest.length) break
+    const idx = rest.findIndex((p) => roleFor(p) === place.role)
     const fallback = rest.findIndex((p) => !roleFor(p))
-    const [p] = rest.splice(idx >= 0 ? idx : fallback >= 0 ? fallback : 0, 1)
-    Object.assign(p, slot)
+    order.push(...rest.splice(idx >= 0 ? idx : fallback >= 0 ? fallback : 0, 1))
   }
-  // Più giocatori dei posti del modulo: gli altri nel posto libero più vicino.
-  for (const p of rest)
-    park(
-      p,
-      players.filter((q) => q !== p && q.team && !rest.includes(q)),
-    )
-}
-const block = (p) => ({ team: p.team, w: p.w, cx: (p.x ?? 0.5) * WIDTH, cy: (p.y ?? 0.5) * HEIGHT })
-const place = (p, { cx, cy }) => Object.assign(p, { x: cx / WIDTH, y: cy / HEIGHT })
-// Sistema un solo giocatore, senza muovere gli altri.
-const park = (p, others) => place(p, dock(block(p), others.map(block)))
-// All'apertura scosta i cartellini che si toccano; poi ognuno resta dov'è.
-function tidy(players) {
-  const list = players.filter((p) => p.team)
-  settle(list.map(block)).forEach((b, i) => place(list[i], b))
+  return [...order, ...rest]
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b))
 // Nome da mostrare e larghezza del cartellino.
@@ -148,7 +136,7 @@ function measure(m, players) {
     p.w = Math.max(p.guest_id ? 66 : 46, Math.ceil(ctx.measureText(p.tag).width) + 14)
   }
 }
-function art(players) {
+function art(players, empty = []) {
   const h = HEIGHT
   const color = getComputedStyle(document.documentElement).getPropertyValue('--pitch').trim()
   const dots = players.filter((p) => p.team).map((p) => ({ ...p, cx: p.x * WIDTH, cy: p.y * h }))
@@ -172,6 +160,8 @@ function art(players) {
  <g stroke="white" opacity=".55" fill="none" stroke-width="1.4">
  <rect x="14" y="14" width="332" height="${h - 28}" rx="3"/><path d="M14 ${h / 2}h332M110 14v54h140V14M110 ${h - 14}v-54h140v54"/>
  <circle cx="180" cy="${h / 2}" r="42"/></g>
+ ${empty.map((q) => `<g opacity=".75"><circle cx="${q.x * WIDTH}" cy="${q.y * h}" r="19" fill="none" stroke="#fff" stroke-dasharray="4 4"/><text x="${q.x * WIDTH}" y="${q.y * h + 4}" fill="#fff" font-size="9.5" font-family="Mono, monospace">${q.role}</text></g>`).join('')}
+ <circle id="target" r="25" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-width="2" visibility="hidden"/>
  ${dots
    .map(
      (
@@ -210,8 +200,10 @@ export async function lineup({ m, confirmed, manager }) {
   }))
   await document.fonts.load('600 12.5px Geist').catch(() => {})
   measure(m, players)
-  const reset = () => sides.forEach((t) => arrange(players, t, formations[t]))
-  sides.forEach((t) => modernize(players, t, formations[t]))
+  // Posti del modulo scelto, sempre completi: quelli vuoti restano disponibili.
+  const layout = (t) => slots(t, formations[t], m.format)
+  const places = () => ({ A: layout('A'), B: layout('B') })
+  const reset = () => sides.forEach((t) => seat(players, layout(t), byRole(players, t, layout(t))))
   if (!players.length || (!can && !list.length)) {
     $('#panel').textContent = 'Squadre ancora da preparare.'
     return
@@ -221,10 +213,12 @@ export async function lineup({ m, confirmed, manager }) {
   if (can && players.some((p) => !p.team)) {
     balance(players, await ratings())
     reset()
-  }
-  tidy(players)
+  } else sides.forEach((t) => snap(players, t, layout(t)))
   let manual = false
-  const others = (p) => players.filter((q) => q !== p && q.team)
+  const vacant = () =>
+    sides.flatMap((t) =>
+      layout(t).filter((_, i) => !players.some((p) => p.team === t && p.slot === i)),
+    )
   const over = () => sides.find((t) => players.filter((p) => p.team === t).length > m.format)
   function draw(landed) {
     const labels = sides.map((t) => formations[t]).join(' · ')
@@ -236,8 +230,8 @@ export async function lineup({ m, confirmed, manager }) {
     }
  ${equilibrium(players) || `<div class="legend split">${sides.map((t) => `<span class="team"><i class="dot ${t}"></i>${teams[t]}</span>`).join('')}</div>`}
  ${can && over() ? `<small class="limit">Per salvare servono al massimo ${m.format} giocatori per squadra: spostane uno dai ${teams[over()]}.</small>` : ''}
- <div class="pitch ${can ? 'editable' : ''}">${art(players)}</div>
- ${can ? '<small class="hint">Trascina un giocatore dove vuoi, anche oltre metà campo per cambiargli squadra: gli altri restano fermi. Il salvataggio azzera i turni in porta.</small>' : ''}
+ <div class="pitch ${can ? 'editable' : ''}">${art(players, can ? vacant() : [])}</div>
+ ${can ? '<small class="hint">Trascina un giocatore su un compagno per invertirli, ruolo compreso, o oltre metà campo per cambiargli squadra. Il salvataggio azzera i turni in porta.</small>' : ''}
  <button id="share">${icon('share', 18)} Condividi immagine delle squadre</button>
  ${
    can
@@ -247,7 +241,7 @@ export async function lineup({ m, confirmed, manager }) {
              p,
            ) => `<details><summary class="line"><span class="team"><i class="dot ${p.team}"></i>${esc(p.name)}</span><span class="mono">${esc(p.role)} · ${vote(p.vote)}</span></summary>
  <div class="picker">${segments('team-' + p.id, teams, p.team, 'Squadra di ' + p.name)}
- ${segments('role-' + p.id, Object.keys(roleNames), p.role, 'Ruolo di ' + p.name)}</div></details>`,
+ ${segments('role-' + p.id, [...new Set(layout(p.team).map((q) => q.role))], p.role, 'Ruolo di ' + p.name)}</div></details>`,
          )
          .join('')}</details>
  <div class="action-bar"><button id="auto" class="grow">Bilancia</button><button id="lineup" class="primary grow">Salva e avvisa</button></div>`
@@ -261,18 +255,25 @@ export async function lineup({ m, confirmed, manager }) {
       '#panel input[type=radio]',
       (el) => {
         const [key, ...tail] = el.name.split('-')
-        const target = tail.join('-')
-        const p = players.find((p) => p.id === target)
+        const id = tail.join('-')
+        const p = players.find((p) => p.id === id)
         if (key === 'formation') {
-          formations[target] = el.value
-          arrange(players, target, el.value)
+          // Cambiando modulo si tiene l'ordine scelto, dal portiere all'attacco.
+          const order = players
+            .filter((p) => p.team === id)
+            .sort((a, b) => (a.slot ?? 99) - (b.slot ?? 99))
+          formations[id] = el.value
+          seat(players, layout(id), order)
         }
-        if (key === 'role') p.role = el.value
-        if (key === 'team') {
-          p.team = el.value
-          p.y = 1 - p.y
-          park(p, others(p))
+        if (key === 'role') {
+          const taken = (i) => players.some((q) => q.team === p.team && q.slot === i)
+          const [spot] = layout(p.team)
+            .map((q, i) => ({ ...q, cost: Math.abs(q.x - p.x) + (taken(i) ? 9 : 0) }))
+            .filter((q) => q.role === el.value)
+            .sort((a, b) => a.cost - b.cost)
+          move(players, p, p.team, spot, places())
         }
+        if (key === 'team') move(players, p, el.value, { x: p.x, y: 1 - p.y }, places())
         draw()
       },
       'change',
@@ -308,31 +309,29 @@ export async function lineup({ m, confirmed, manager }) {
       const g = e.target.closest('[data-player]')
       if (!g) return
       const p = players.find((p) => p.id === g.dataset.player)
-      const from = { x: p.x, y: p.y }
-      let dragged = false
+      const all = places()
+      const ring = svg.querySelector('#target')
+      let point = null
       svg.setPointerCapture(e.pointerId)
       svg.append(g)
       g.classList.add('dragging')
       const h = HEIGHT
       svg.onpointermove = (ev) => {
-        if (!dragged && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return
-        dragged = true
+        if (!point && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return
         const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(
           svg.getScreenCTM().inverse(),
         )
-        p.x = Math.max(0.08, Math.min(0.92, pt.x / 360))
-        p.y = clamp(pt.y, 24, h - 64) / h
-        g.setAttribute('transform', `translate(${360 * p.x} ${h * p.y})`)
+        point = { x: clamp(pt.x / WIDTH, 0.08, 0.92), y: clamp(pt.y, 24, h - 64) / h }
+        g.setAttribute('transform', `translate(${WIDTH * point.x} ${h * point.y})`)
+        // Cerchio sul posto in cui finirà lasciandolo.
+        const side = point.y > 0.5 ? 'A' : 'B'
+        const q = all[side][target(players, p, side, point, all[side])]
+        ring.setAttribute('visibility', q ? 'visible' : 'hidden')
+        if (q) ring.setAttribute('transform', `translate(${q.x * WIDTH} ${q.y * h})`)
       }
-      svg.onpointercancel = () => {
-        Object.assign(p, from)
-        draw()
-      }
+      svg.onpointercancel = () => draw()
       svg.onpointerup = () => {
-        if (dragged) {
-          p.team = p.y > 0.5 ? 'A' : 'B'
-          park(p, others(p))
-        }
+        if (point) move(players, p, point.y > 0.5 ? 'A' : 'B', point, all)
         draw(p.id)
       }
     }

@@ -30,60 +30,6 @@ export function slots(team, formation, n) {
     return row.map(({ x }) => ({ x, y: y / HEIGHT, role }))
   })
 }
-// Allontana i blocchi che si toccano, del minimo necessario e restando nella propria metà.
-export function settle(blocks, gap = 2) {
-  const tall = ABOVE + BELOW + gap
-  const keep = (b) => {
-    const [top, bottom] = bounds(b.team)
-    const side = b.w / 2 + 4
-    b.cx = Math.max(side, Math.min(WIDTH - side, b.cx))
-    b.cy = Math.max(top, Math.min(bottom, b.cy))
-  }
-  blocks.forEach(keep)
-  for (let pass = 0; pass < 400; pass++) {
-    let moved = false
-    for (let i = 0; i < blocks.length; i++)
-      for (let j = i + 1; j < blocks.length; j++) {
-        const a = blocks[i],
-          b = blocks[j]
-        const dx = (a.w + b.w) / 2 + gap - Math.abs(a.cx - b.cx)
-        const dy = tall - Math.abs(a.cy - b.cy)
-        if (dx <= 0.01 || dy <= 0.01) continue
-        moved = true
-        // Dopo molti tentativi prova l'altro asse: serve quando un bordo blocca lo spostamento.
-        const sideways = pass % 40 < 30 ? dx < dy : dx >= dy
-        const axis = sideways ? 'cx' : 'cy'
-        const push = (sideways ? dx : dy) / 2 + 0.05
-        const sign = a[axis] === b[axis] ? (i % 2 ? 1 : -1) : a[axis] < b[axis] ? -1 : 1
-        a[axis] += sign * push
-        b[axis] -= sign * push
-        keep(a)
-        keep(b)
-      }
-    if (!moved) break
-  }
-  return blocks
-}
-// Formazioni salvate prima della nuova disposizione: se nessuno era stato trascinato,
-// ogni giocatore passa al posto corrispondente di oggi. Le posizioni scelte a mano restano.
-export function modernize(players, team, formation) {
-  const side = players.filter((p) => p.team === team)
-  const places = slots(team, formation, side.length)
-  const depths = [...new Set(places.map((p) => p.y))]
-  const old = places.map((place) => {
-    const row = places.filter((p) => p.y === place.y)
-    const ratio = depths.indexOf(place.y) / Math.max(1, depths.length - 1)
-    return {
-      x: (row.indexOf(place) + 0.5) / row.length,
-      y: team === 'A' ? 1 - (0.13 + ratio * 0.315) : 0.065 + ratio * 0.335,
-    }
-  })
-  const match = side.map((p) =>
-    old.findIndex((q) => Math.abs(q.x - p.x) < 0.005 && Math.abs(q.y - p.y) < 0.005),
-  )
-  if (match.includes(-1) || new Set(match).size !== side.length) return
-  side.forEach((p, i) => Object.assign(p, { x: places[match[i]].x, y: places[match[i]].y }))
-}
 // Posto libero più vicino per un solo giocatore: gli altri non si muovono mai.
 export function dock(block, others, gap = 2) {
   const [top, bottom] = bounds(block.team)
@@ -109,4 +55,76 @@ export function dock(block, others, gap = 2) {
   block.cx = best.cx
   block.cy = best.cy
   return block
+}
+
+// --- Posti del modulo ------------------------------------------------------------
+// Ogni giocatore ha { team, w, x, y, role, slot }: slot è l'indice del posto nel modulo,
+// null solo per chi è in più mentre si sistemano le squadre. Il ruolo viene dal posto.
+const sit = (p, places, i) => Object.assign(p, places[i], { slot: i })
+const far = (a, b) => Math.hypot((a.x - b.x) * WIDTH, (a.y - b.y) * HEIGHT)
+const nearest = (point, places, allowed = () => true) =>
+  places.reduce(
+    (best, q, i) =>
+      allowed(i) && (best < 0 || far(point, q) < far(point, places[best])) ? i : best,
+    -1,
+  )
+const mates = (players, p, team = p.team) => players.filter((q) => q !== p && q.team === team)
+// Fuori dai posti: accanto agli altri, col ruolo del reparto più vicino.
+function stand(players, p, places) {
+  const block = (q) => ({ team: q.team, w: q.w, cx: q.x * WIDTH, cy: q.y * HEIGHT })
+  const { cx, cy } = dock(block(p), mates(players, p).map(block))
+  Object.assign(p, { x: cx / WIDTH, y: cy / HEIGHT, slot: null })
+  p.role = places[nearest(p, places)].role
+}
+// Chi è in più prende il posto appena si libera.
+function fill(players, team, places) {
+  for (const p of players.filter((q) => q.team === team && q.slot == null)) {
+    const i = nearest(p, places, (k) => !mates(players, p).some((q) => q.slot === k))
+    if (i >= 0) sit(p, places, i)
+  }
+}
+// Mette una lista già ordinata (dal portiere all'attacco) nei posti del modulo.
+export function seat(players, places, order) {
+  order.slice(0, places.length).forEach((p, i) => sit(p, places, i))
+  order.slice(places.length).forEach((p) => stand(players, p, places))
+}
+// Formazione salvata: ognuno nel posto più vicino a dov'era, con la minor distanza totale.
+export function snap(players, team, places) {
+  const list = players.filter((p) => p.team === team).slice(0, places.length)
+  const cost = (a, i) => (list[a] ? far(list[a], places[i]) ** 2 : 0)
+  // Prima le coppie più vicine, poi gli scambi che accorciano ancora il totale.
+  const all = []
+  const free = new Set(places.keys())
+  const pairs = list.flatMap((_, a) => places.map((_, i) => [cost(a, i), a, i]))
+  for (const [, a, i] of pairs.sort((x, y) => x[0] - y[0]))
+    if (all[a] === undefined && free.delete(i)) all[a] = i
+  all.push(...free)
+  for (let again = true; again;) {
+    again = false
+    for (let a = 0; a < list.length; a++)
+      for (let b = a + 1; b < all.length; b++)
+        if (cost(a, all[b]) + cost(b, all[a]) < cost(a, all[a]) + cost(b, all[b]) - 1e-6) {
+          ;[all[a], all[b]] = [all[b], all[a]]
+          again = true
+        }
+  }
+  list.forEach((p, i) => sit(p, places, all[i]))
+}
+// Posto in cui finirebbe p lasciandolo in quel punto; -1 se l'altra squadra è già piena.
+export function target(players, p, team, point, places) {
+  if (p.team === team) return nearest(point, places)
+  return nearest(point, places, (i) => !mates(players, p, team).some((q) => q.slot === i))
+}
+// Sposta un giocatore. Tra compagni i due si invertono, posizione e ruolo; cambiando squadra
+// prende un posto libero e nessun altro passa di là.
+export function move(players, p, team, point, places) {
+  const from = { team: p.team, slot: p.slot, x: p.x, y: p.y }
+  const i = target(players, p, team, point, places[team])
+  const taken = from.team === team && mates(players, p).find((q) => q.slot === i)
+  p.team = team
+  if (i >= 0) sit(p, places[team], i)
+  else stand(players, Object.assign(p, { x: point.x, y: point.y }), places[team])
+  if (taken && from.slot != null) sit(taken, places[team], from.slot)
+  else if (taken) stand(players, Object.assign(taken, { x: from.x, y: from.y }), places[team])
+  if (from.team !== team) fill(players, from.team, places[from.team])
 }

@@ -1,4 +1,4 @@
-const VERSION = 'partita-v2.9.0'
+const VERSION = 'partita-v2.10.0'
 const shell = [
   'js/views/guests.js',
   'js/views/overview.js',
