@@ -2164,3 +2164,21 @@ nav a.next-match[aria-current] > span {
   white-space: nowrap;
   padding-inline: 10px;
 }
+
+/* Immagine delle squadre da condividere */
+dialog.poster[open] {
+  display: grid;
+  gap: 10px;
+}
+.poster img {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  max-height: 62svh;
+  border-radius: 12px;
+}
+.limit {
+  color: var(--warn);
+  text-align: center;
+  font-weight: 500;
+}

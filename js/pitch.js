@@ -84,3 +84,29 @@ export function modernize(players, team, formation) {
   if (match.includes(-1) || new Set(match).size !== side.length) return
   side.forEach((p, i) => Object.assign(p, { x: places[match[i]].x, y: places[match[i]].y }))
 }
+// Posto libero più vicino per un solo giocatore: gli altri non si muovono mai.
+export function dock(block, others, gap = 2) {
+  const [top, bottom] = bounds(block.team)
+  const left = block.w / 2 + 4,
+    right = WIDTH - left
+  const wantX = Math.max(left, Math.min(right, block.cx)),
+    wantY = Math.max(top, Math.min(bottom, block.cy))
+  const near = others.filter((o) => o.team === block.team)
+  let best = { cost: Infinity }
+  const attempt = (cx, cy) => {
+    const overlap = near.reduce((sum, o) => {
+      const dx = (block.w + o.w) / 2 + gap - Math.abs(cx - o.cx)
+      const dy = ABOVE + BELOW + gap - Math.abs(cy - o.cy)
+      return sum + (dx > 0 && dy > 0 ? dx * dy : 0)
+    }, 0)
+    const cost = overlap * 1000 + Math.hypot(cx - block.cx, cy - block.cy)
+    if (cost < best.cost) best = { cost, cx, cy }
+  }
+  attempt(wantX, wantY)
+  if (best.cost >= 1000)
+    for (let cy = top; cy <= bottom; cy += 3)
+      for (let cx = left; cx <= right; cx += 3) attempt(cx, cy)
+  block.cx = best.cx
+  block.cy = best.cy
+  return block
+}

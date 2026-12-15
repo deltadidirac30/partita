@@ -104,8 +104,13 @@ export async function test([owner, friend], finish) {
     await tap('#auto')
     await shot('squadre')
     await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: () => false }))
-    const [download] = await Promise.all([page.waitForEvent('download'), tap('#share')])
-    assert.equal(download.suggestedFilename(), 'formazione.png')
+    await tap('#share')
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      tap('.poster [download]'),
+    ])
+    assert.match(download.suggestedFilename(), /^squadre-\d{4}-\d\d-\d\d\.png$/)
+    await tap('.poster [data-close]')
     await tap('#lineup')
     await page.getByText('Squadre salvate', { exact: true }).waitFor()
     await page.waitForTimeout(650)

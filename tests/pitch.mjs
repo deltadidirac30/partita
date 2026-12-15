@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const source = readFileSync(new URL('../js/pitch.js', import.meta.url), 'utf8')
-const { ABOVE, BELOW, HEIGHT, WIDTH, bounds, modernize, settle, slots } = await import(
+const { ABOVE, BELOW, HEIGHT, WIDTH, bounds, dock, modernize, settle, slots } = await import(
   'data:text/javascript,' + encodeURIComponent(source)
 )
 const presets = {
@@ -59,6 +59,22 @@ for (let k = 0; k < 500; k++) {
   }))
   check(settle(blocks), 'trascinamento ' + k)
 }
+// Trascinando un giocatore nell'altra metà gli altri restano fermi e c'è posto anche in 6 contro 4.
+for (const a of presets[5])
+  for (const b of presets[5])
+    for (let k = 0; k < 60; k++) {
+      const field = ['A', 'B'].flatMap((team, i) =>
+        slots(team, i ? b : a, 5).map((p) => ({ team, w: 92, cx: p.x * WIDTH, cy: p.y * HEIGHT })),
+      )
+      const [mover, ...rest] = field
+      const still = structuredClone(rest)
+      mover.team = 'B'
+      mover.cx = random() * WIDTH
+      mover.cy = (random() * HEIGHT) / 2
+      dock(mover, rest)
+      assert.deepEqual(rest, still)
+      check(field, `6 contro 4: ${a} / ${b}`)
+    }
 // Un 1-2-1 salvato con la vecchia disposizione si aggiorna; uno ritoccato a mano no.
 const saved = () =>
   [
