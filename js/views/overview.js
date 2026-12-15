@@ -49,6 +49,13 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
  <button class="primary">${arrival(m) ? 'Aggiorna e avvisa' : 'Salva e avvisa'}</button>
  ${arrival(m) ? `<button type="button" id="resend">${icon('bell', 18)} Invia di nuovo il promemoria</button>${m.arrival_sent_at ? `<small>Ultimo avviso alle ${new Date(m.arrival_sent_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} a tutti gli iscritti, te compreso.</small>` : ''}` : ''}</form>`
       : ''
+  // Messaggi pronti da mandare agli iscritti; i testi arrivano dal database quando si apre.
+  const nudges =
+    can && m.status === 'scheduled' && Date.parse(m.starts_at) > Date.now() - 30 * 60000
+      ? `<details class="card block" id="nudges"><summary class="line"><span class="nudge-title">${icon('send', 18)} Manda un avviso</span></summary>
+ <div id="nudge-list"><p class="inset muted">Caricamento…</p></div>
+ <small class="inset">Arriva solo a chi ha detto «Ci sono», te compreso.${m.nudge_sent_at ? ` Ultimo avviso alle ${new Date(m.nudge_sent_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}.` : ''}</small></details>`
+      : ''
   const faces = confirmed
     .slice(0, 12)
     .map((p) => avatar(p.profiles, p.guest_id))
@@ -56,7 +63,7 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
   const payLink = m.payment_url?.startsWith('https://')
   const mine = me && ['confirmed', 'needs_reconfirm'].includes(me.status) && cost
   $('#panel').innerHTML =
-    `<div id="changes"></div>${rsvp(m, me, confirmed, waiting)}${today ? onSite : ''}
+    `<div id="changes"></div>${rsvp(m, me, confirmed, waiting)}${today ? onSite : ''}${nudges}
  <a class="card who" href="#partita/${m.id}/iscritti"><div class="split"><strong>Chi viene · ${n}/${m.capacity}</strong>${icon('next', 18)}</div>
  ${n ? `<div class="faces">${faces}${n > 12 ? `<span class="avatar more">+${n - 12}</span>` : ''}</div>` : '<small>Ancora nessuno: rompi il ghiaccio.</small>'}</a>
  ${
@@ -114,6 +121,28 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
       await s.render()
     },
     'change',
+  )
+  on(
+    '#nudges',
+    async (el) => {
+      if (!el.open) return
+      const list = await rpc('nudge_options', { p_match: m.id })
+      if (!el.isConnected) return
+      $('#nudge-list').innerHTML = list
+        .map(
+          ({ key, body }) =>
+            `<button class="nudge" data-nudge="${esc(key)}"><span class="grow">${esc(body)}</span>${icon('send', 18)}</button>`,
+        )
+        .join('')
+      on('[data-nudge]', async (b) => {
+        if (!confirm(`Mandare questo avviso a chi ha detto «Ci sono»?\n\n${b.textContent.trim()}`))
+          return
+        const sent = await rpc('send_nudge', { p_match: m.id, p_key: b.dataset.nudge })
+        toast(`Avviso inviato a ${sent} ${sent === 1 ? 'giocatore' : 'giocatori'}`)
+        await s.render()
+      })
+    },
+    'toggle',
   )
   on('#resend', async () => {
     const sent = await rpc('resend_arrival', { p_match: m.id })

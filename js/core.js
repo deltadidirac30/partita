@@ -45,6 +45,7 @@ export async function rpc(name, args) {
       'reserve_search',
       'save_push_subscription',
       'peer_scores',
+      'nudge_options',
     ].includes(name)
   )
     invalidate('game:')

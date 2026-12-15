@@ -13,7 +13,8 @@ const files = fs
   .readdirSync(dir)
   .filter((x) => x.endsWith('.sql'))
   .sort()
-for (const file of files) await db.exec(fs.readFileSync(dir + file, 'utf8').split('-- Solo Supabase')[0])
+for (const file of files)
+  await db.exec(fs.readFileSync(dir + file, 'utf8').split('-- Solo Supabase')[0])
 const users = Array.from({ length: 14 }, () => crypto.randomUUID())
 const run = async (sql) => (await db.query(sql)).rows
 const as = async (i, sql) => {
@@ -26,7 +27,8 @@ const as = async (i, sql) => {
 }
 for (const [i, id] of users.entries()) {
   await run(`insert into auth.users values ('${id}','{"nickname":"Amico${i}"}')`)
-  if (files.length === 1) await run(`insert into profiles(id,nickname) values ('${id}','Amico${i}')`)
+  if (files.length === 1)
+    await run(`insert into profiles(id,nickname) values ('${id}','Amico${i}')`)
 }
 if (files.length === 1) {
   console.log('Schema iniziale valido')
@@ -257,28 +259,43 @@ const day3 = (
 ).id
 assert.equal((await run(`select payment_url from fields where id='${f}'`))[0].payment_url, pay)
 const day4 = (
-  await as(2, `select create_match('${g}','${f}',now()+interval '4 days','{"format":5,"duration":60}') id`)
+  await as(
+    2,
+    `select create_match('${g}','${f}',now()+interval '4 days','{"format":5,"duration":60}') id`,
+  )
 ).id
 assert.equal((await run(`select payment_url from matches where id='${day4}'`))[0].payment_url, pay)
-const present = (await run(`select user_id from group_members where group_id='${g}' and role='member'`)).map(
-  (r) => users.indexOf(r.user_id),
-)
+const present = (
+  await run(`select user_id from group_members where group_id='${g}' and role='member'`)
+).map((r) => users.indexOf(r.user_id))
 const [p1, p2, p3] = present
 for (const i of [p1, p2, p3]) await as(i, `select join_match('${day3}')`)
 await assert.rejects(as(p1, `select set_arrival('${day3}','2','B')`))
 assert.equal((await as(2, `select set_arrival('${day3}','2','B') n`)).n, 3)
-const arrival = (await run(`select payload->>'body' b from notifications where type='arrival' limit 1`))[0].b
+const arrival = (
+  await run(`select payload->>'body' b from notifications where type='arrival' limit 1`)
+)[0].b
 assert.match(arrival, /^Campo 2, spogliatoio B · Arena/)
 await assert.rejects(as(2, `select set_arrival('${day3}','2','B')`))
 await assert.rejects(as(p1, `select resend_arrival('${day3}')`))
 await run(`update matches set arrival_sent_at=now()-interval '2 minutes' where id='${day3}'`)
 assert.equal((await as(2, `select resend_arrival('${day3}') n`)).n, 3)
 assert.equal(
-  (await run(`select count(*)::int n from notifications where type='arrival' and payload->>'body' like 'Promemoria%'`))[0].n,
+  (
+    await run(
+      `select count(*)::int n from notifications where type='arrival' and payload->>'body' like 'Promemoria%'`,
+    )
+  )[0].n,
   3,
 )
-await as(p1, `insert into skills(user_id,shooting,passing,running,strength,mindset,heart) values('${users[p1]}',5,4,3,2,1,3)`)
-assert.equal(Number((await as(p2, `select overall from skills where user_id='${users[p1]}'`)).overall), 3)
+await as(
+  p1,
+  `insert into skills(user_id,shooting,passing,running,strength,mindset,heart) values('${users[p1]}',5,4,3,2,1,3)`,
+)
+assert.equal(
+  Number((await as(p2, `select overall from skills where user_id='${users[p1]}'`)).overall),
+  3,
+)
 // Come fa il sito: upsert sulla stessa riga
 await as(
   p1,
@@ -286,9 +303,15 @@ await as(
    on conflict(user_id) do update set user_id=excluded.user_id,shooting=excluded.shooting,passing=excluded.passing,
    running=excluded.running,strength=excluded.strength,mindset=excluded.mindset,heart=excluded.heart`,
 )
-assert.equal(Number((await as(p2, `select overall from skills where user_id='${users[p1]}'`)).overall), 3)
+assert.equal(
+  Number((await as(p2, `select overall from skills where user_id='${users[p1]}'`)).overall),
+  3,
+)
 await assert.rejects(
-  as(p2, `insert into skills(user_id,shooting,passing,running,strength,mindset,heart) values('${users[p1]}',1,1,1,1,1,1)`),
+  as(
+    p2,
+    `insert into skills(user_id,shooting,passing,running,strength,mindset,heart) values('${users[p1]}',1,1,1,1,1,1)`,
+  ),
 )
 assert.equal(await as(13, `select * from skills`), undefined)
 await as(2, `select add_guest_to_match('${day3}',null,'Esterno Voto','')`)
@@ -296,7 +319,10 @@ const gid = (await run(`select id from guests where name='Esterno Voto'`))[0].id
 await assert.rejects(as(p2, `select rate_guest('${gid}',4)`))
 await as(2, `select rate_guest('${gid}',4)`)
 assert.equal((await run(`select rating from guests where id='${gid}'`))[0].rating, 4)
-await as(p1, `update profiles set avatar_color='blue',foot='sinistro',motto='Mai mollare' where id='${users[p1]}'`)
+await as(
+  p1,
+  `update profiles set avatar_color='blue',foot='sinistro',motto='Mai mollare' where id='${users[p1]}'`,
+)
 console.log('Campo sul posto, link per campo, voti e profilo verificati')
 // Voto dei compagni: privato, media solo con almeno due voti
 await assert.rejects(as(p1, `select rate_teammate('${users[p1]}',5)`))
@@ -311,23 +337,102 @@ assert.deepEqual((await as(p2, `select peer_scores() s`)).s, {})
 await as(p1, `update profiles set photo_url='https://x.supabase.co/a.jpg' where id='${users[p1]}'`)
 console.log('Voto dei compagni e foto verificati')
 // Le notifiche essenziali arrivano anche se silenziate
-await as(p1, `insert into preferences(user_id,muted) values('${users[p1]}','{arrival,result}') on conflict(user_id) do update set muted=excluded.muted`)
+await as(
+  p1,
+  `insert into preferences(user_id,muted) values('${users[p1]}','{arrival,result}') on conflict(user_id) do update set muted=excluded.muted`,
+)
 await run(`update matches set arrival_sent_at=null where id='${day3}'`)
-const before = (await run(`select count(*)::int n from notifications where user_id='${users[p1]}' and type='arrival'`))[0].n
+const before = (
+  await run(
+    `select count(*)::int n from notifications where user_id='${users[p1]}' and type='arrival'`,
+  )
+)[0].n
 await as(2, `select resend_arrival('${day3}')`)
-assert.equal((await run(`select count(*)::int n from notifications where user_id='${users[p1]}' and type='arrival'`))[0].n, before + 1)
+assert.equal(
+  (
+    await run(
+      `select count(*)::int n from notifications where user_id='${users[p1]}' and type='arrival'`,
+    )
+  )[0].n,
+  before + 1,
+)
 console.log('Notifiche essenziali verificate')
 // Identità del gruppo: solo admin
 await assert.rejects(as(p1, `select update_group('${g}','Nuovo','','blue',null,null)`))
-await as(2, `select update_group('${g}','Calcetto del giovedì','Mai una partita persa a tavolino','green',null,'${f}')`)
-assert.equal((await as(p1, `select motto, color, home_field_id from groups where id='${g}'`)).color, 'green')
+await as(
+  2,
+  `select update_group('${g}','Calcetto del giovedì','Mai una partita persa a tavolino','green',null,'${f}')`,
+)
+assert.equal(
+  (await as(p1, `select motto, color, home_field_id from groups where id='${g}'`)).color,
+  'green',
+)
 console.log('Gruppo personalizzato verificato')
 // Posto libero: non a chi ha detto di no
-const day5 = (await as(2, `select create_match('${g}','${f}',now()+interval '5 days','{"format":5,"duration":60}') id`)).id
+const day5 = (
+  await as(
+    2,
+    `select create_match('${g}','${f}',now()+interval '5 days','{"format":5,"duration":60}') id`,
+  )
+).id
 await as(p1, `select join_match('${day5}')`)
 await as(p2, `select leave_match('${day5}')`)
 await as(p1, `select leave_match('${day5}')`)
-const free5 = (await run(`select user_id from notifications where type='spot_free' and match_id='${day5}'`)).map((r) => r.user_id)
+const free5 = (
+  await run(`select user_id from notifications where type='spot_free' and match_id='${day5}'`)
+).map((r) => r.user_id)
 assert.ok(!free5.includes(users[p1]) && !free5.includes(users[p2]) && free5.includes(users[p3]))
 console.log('Posto libero solo a chi non ha risposto verificato')
+// Avvisi pronti: tempo calcolato, solo iscritti, uno al minuto
+const starts = async (gap) =>
+  (await run(`select private.countdown(now()+interval '${gap}') c`))[0].c.replace(
+    / alle \d\d:\d\d\.$/,
+    '',
+  )
+for (const [gap, text] of [
+  ['2 hours', 'La partita inizia tra 2 ore,'],
+  ['118 minutes', 'La partita inizia tra 2 ore,'],
+  ['61 minutes', "La partita inizia tra un'ora,"],
+  ['58 minutes', "La partita inizia tra un'ora,"],
+  ['91 minutes', "La partita inizia tra un'ora e mezza,"],
+  ['150 minutes', 'La partita inizia tra 2 ore e mezza,'],
+  ['44 minutes', 'La partita inizia tra 45 minuti,'],
+  ['57 minutes', 'La partita inizia tra 55 minuti,'],
+  ['3 minutes', 'La partita sta per iniziare,'],
+  ['-2 minutes', 'La partita è iniziata'],
+])
+  assert.equal(await starts(gap), text, gap)
+assert.match(await starts('24 hours'), /^La partita è domani$/)
+assert.match(
+  await starts('4 days'),
+  /^La partita è (lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica) \d+$/,
+)
+const day6 = (
+  await as(
+    2,
+    `select create_match('${g}','${f}',now()+interval '2 hours','{"format":5,"duration":60}') id`,
+  )
+).id
+await assert.rejects(as(2, `select send_nudge('${day6}','office')`), /Nessun iscritto/)
+for (const i of [p1, p2]) await as(i, `select join_match('${day6}')`)
+await as(p3, `select leave_match('${day6}')`)
+await as(2, `select add_guest_to_match('${day6}',null,'Esterno Avvisi','')`)
+await run(`update match_players set team='A' where match_id='${day6}' and user_id='${users[p1]}'`)
+await assert.rejects(as(p1, `select send_nudge('${day6}','office')`))
+await assert.rejects(as(p1, `select nudge_options('${day6}')`))
+await assert.rejects(as(2, `select send_nudge('${day6}','inventato')`), /non valido/)
+const offered = (await as(2, `select nudge_options('${day6}') o`)).o
+assert.equal(offered.length, 6)
+assert.ok(offered.every((x) => x.body?.startsWith('La partita inizia tra 2 ore, alle ')))
+assert.equal((await as(2, `select send_nudge('${day6}','bag') n`)).n, 2)
+const nudges = await run(
+  `select user_id,payload->>'body' b from notifications where type='nudge' and match_id='${day6}'`,
+)
+assert.deepEqual(nudges.map((x) => x.user_id).sort(), [users[p1], users[p2]].sort())
+assert.match(nudges.find((x) => x.user_id === users[p1]).b, /acqua e maglia chiara\.$/)
+assert.match(nudges.find((x) => x.user_id === users[p2]).b, /una maglia chiara e una scura\.$/)
+await assert.rejects(as(2, `select send_nudge('${day6}','leave')`), /appena inviato/)
+await run(`update matches set nudge_sent_at=now()-interval '2 minutes' where id='${day6}'`)
+assert.equal((await as(2, `select send_nudge('${day6}','leave') n`)).n, 2)
+console.log('Avvisi pronti verificati')
 await db.close()
