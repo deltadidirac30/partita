@@ -1,4 +1,5 @@
 import { cached, state as s, $, esc, options, on, rpc, toast, vote, skillsOf } from '../core.js'
+import { HEIGHT, WIDTH, modernize, settle, slots } from '../pitch.js'
 import { teams, initials, segments, icon } from '../core.js'
 const presets = {
   5: ['1-2-1', '2-1-1', '2-2'],
@@ -93,76 +94,51 @@ function balance(players, ratings) {
   split?.forEach((p, i) => (p.team = i % 2 ? 'B' : 'A'))
 }
 function arrange(players, team, formation) {
-  const rows = [1, ...formation.split('-').map(Number)]
   const rest = players.filter((p) => p.team === team)
-  const occupied = rows.filter((_, i) => rows.slice(0, i).reduce((a, b) => a + b, 0) < rest.length)
-  rows.forEach((count, i) => {
-    const role = i === 0 ? 'POR' : i === 1 ? 'DIF' : i === rows.length - 1 ? 'ATT' : 'CEN'
-    for (let j = 0; j < count && rest.length; j++) {
-      const idx = rest.findIndex((p) => roleFor(p) === role)
-      const fallback = rest.findIndex((p) => !roleFor(p))
-      const [p] = rest.splice(idx >= 0 ? idx : fallback >= 0 ? fallback : 0, 1)
-      p.role = role
-      p.x = (j + 0.5) / Math.min(count, rest.length + j + 1)
-      const ratio = i / Math.max(1, occupied.length - 1)
-      p.y = team === 'A' ? 0.13 + ratio * 0.315 : 0.065 + ratio * 0.335
-      if (team === 'A') p.y = 1 - p.y
-    }
-  })
+  for (const slot of slots(team, formation, rest.length)) {
+    const idx = rest.findIndex((p) => roleFor(p) === slot.role)
+    const fallback = rest.findIndex((p) => !roleFor(p))
+    const [p] = rest.splice(idx >= 0 ? idx : fallback >= 0 ? fallback : 0, 1)
+    Object.assign(p, slot)
+  }
 }
-const height = (m) => (m.format > 7 ? 780 : m.format > 5 ? 660 : 528)
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b))
 function art(m, players, photos = true) {
-  const h = height(m)
+  const h = HEIGHT
   const color = getComputedStyle(document.documentElement).getPropertyValue('--pitch').trim()
   const ctx = document.createElement('canvas').getContext('2d')
   ctx.font = '600 12.5px Geist, sans-serif'
-  const dots = players
-    .filter((p) => p.team)
-    .map((p) => ({
-      ...p,
-      cx: clamp(p.x * 360, 23, 337),
-      cy: clamp(p.y * h, 24, h - 64),
-    }))
-  const boxes = dots.map((p) => ({ x: p.cx - 21, y: p.cy - 21, w: 42, h: 42 }))
-  // Le etichette SCURI e CHIARI agli angoli non vanno coperte dai cartellini.
-  boxes.push({ x: 22, y: 22, w: 56, h: 20 }, { x: 22, y: h - 42, w: 62, h: 20 })
+  // A 11 ci sono fino a cinque giocatori per riga: cartellini più stretti.
+  const widest = m.format > 8 ? 68 : 108
+  const fits = (text) => ctx.measureText(text).width + 14 <= widest
+  function short(full) {
+    const name = full.trim()
+    if (fits(name)) return name
+    const words = name.split(/\s+/)
+    const brief = words.length > 1 ? Array.from(words[0])[0] + '. ' + words.at(-1) : name
+    if (fits(brief)) return brief
+    const chars = Array.from(brief)
+    while (chars.length > 1 && !fits(chars.join('') + '…')) chars.pop()
+    return chars.join('') + '…'
+  }
+  const dots = settle(
+    players
+      .filter((p) => p.team)
+      .map((p) => {
+        const tag = short(p.name)
+        const w = Math.max(p.guest_id ? 66 : 46, Math.ceil(ctx.measureText(tag).width) + 14)
+        return { ...p, tag, w, cx: p.x * WIDTH, cy: p.y * h }
+      }),
+  )
   function label(p) {
-    const raw = Array.from(p.name.trim())
-    const name = raw.length > 14 ? raw.slice(0, 13).join('') + '…' : raw.join('')
-    const w = Math.max(p.guest_id ? 74 : 48, Math.ceil(ctx.measureText(name).width) + 16)
-    // Cerca il cartellino libero più vicino, senza cambiare la posizione salvata.
-    const choices = []
-    for (const dy of [0, 6, 12, 20, 30, 38, -62, -98]) {
-      for (const dx of [0, -6, 6, -14, 14, -24, 24, -36, 36, -48, 48]) {
-        const x = clamp(p.cx - w / 2 + dx, 3, 357 - w),
-          y = p.cy + 23 + dy
-        if (y < 2 || y + 36 > h - 2) continue
-        const overlap = boxes.reduce(
-          (sum, b) =>
-            sum +
-            Math.max(0, Math.min(x + w, b.x + b.w) - Math.max(x, b.x) + 2) *
-              Math.max(0, Math.min(y + 36, b.y + b.h) - Math.max(y, b.y) + 2),
-          0,
-        )
-        choices.push({
-          x,
-          y,
-          w,
-          h: 36,
-          loss: overlap * 50 + Math.abs(dx) + Math.abs(dy),
-        })
-      }
-    }
-    const best = choices.sort((a, b) => a.loss - b.loss)[0]
-    boxes.push(best)
-    const x = best.x - p.cx,
-      y = best.y - p.cy
+    const { w, tag } = p
+    const x = -w / 2,
+      y = 23
     // Cartellino del colore della squadra: bianco per i Chiari, nero per gli Scuri.
     const light = p.team === 'A'
-    return `<rect x="${x}" y="${y}" width="${w}" height="36" rx="7" fill="${light ? '#fff' : '#161816'}" fill-opacity=".96" stroke="${light ? '#16181626' : '#ffffff40'}"/>
- <text x="${x + w / 2}" y="${y + 15}" fill="${light ? '#141614' : '#fff'}" font-size="12.5" font-weight="600">${esc(name)}</text>
- <text x="${x + w / 2}" y="${y + 28}" fill="${light ? '#626761' : '#b9bcb6'}" font-size="10" font-family="Mono, monospace" font-weight="500">${esc(p.role)}${p.guest_id ? ' · EST.' : ''}</text>`
+    return `<rect x="${x}" y="${y}" width="${w}" height="31" rx="7" fill="${light ? '#fff' : '#161816'}" fill-opacity=".96" stroke="${light ? '#16181626' : '#ffffff40'}"/>
+ <text x="${x + w / 2}" y="${y + 13}" fill="${light ? '#141614' : '#fff'}" font-size="12.5" font-weight="600">${esc(tag)}</text>
+ <text x="${x + w / 2}" y="${y + 25}" fill="${light ? '#626761' : '#b9bcb6'}" font-size="9.5" font-family="Mono, monospace" font-weight="500">${esc(p.role)}${p.guest_id ? ' · EST.' : ''}</text>`
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${h}" aria-label="Formazione sul campo" font-family="Geist, sans-serif" text-anchor="middle">
  <rect width="360" height="${h}" rx="18" fill="${color}"/>
@@ -242,6 +218,7 @@ export async function lineup({ m, confirmed, manager }) {
     y: p.pitch_y,
   }))
   const reset = () => sides.forEach((t) => arrange(players, t, formations[t]))
+  sides.forEach((t) => modernize(players, t, formations[t]))
   if (!players.length || (!can && !list.length)) {
     $('#panel').textContent = 'Squadre ancora da preparare.'
     return
@@ -280,7 +257,7 @@ export async function lineup({ m, confirmed, manager }) {
      : ''
  }`
     $('#manual')?.addEventListener('toggle', (e) => (manual = e.target.open))
-    on('#share', () => share(art(m, players, false), height(m)))
+    on('#share', () => share(art(m, players, false), HEIGHT))
     if (!can) return
     if (landed) document.querySelector(`[data-player="${landed}"]`)?.classList.add('landed')
     on(
@@ -344,7 +321,7 @@ export async function lineup({ m, confirmed, manager }) {
       svg.setPointerCapture(e.pointerId)
       svg.append(g)
       g.classList.add('dragging')
-      const h = height(m)
+      const h = HEIGHT
       svg.onpointermove = (ev) => {
         const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(
           svg.getScreenCTM().inverse(),

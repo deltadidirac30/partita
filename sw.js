@@ -1,4 +1,4 @@
-const VERSION = 'partita-v2.7.3'
+const VERSION = 'partita-v2.8.0'
 const shell = [
   'js/views/guests.js',
   'js/views/overview.js',
@@ -46,6 +46,7 @@ const shell = [
   'vendor/supabase.js',
   'js/config.js',
   'js/theme.js',
+  'js/pitch.js',
   'js/core.js',
   'js/views/account.js',
   'js/app.js',
