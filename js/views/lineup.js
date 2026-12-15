@@ -181,11 +181,13 @@ function art(players, empty = []) {
    .join('')}</svg>`
 }
 
-export async function lineup({ m, confirmed, manager }) {
-  const can = manager && m.status === 'scheduled'
-  const list = m.match_lineups
+// Giocatori con voto, foto e posto nel modulo salvato.
+async function prepare(m, confirmed) {
   const formations = Object.fromEntries(
-    sides.map((t) => [t, list.find((x) => x.team === t)?.formation || presets[m.format][0]]),
+    sides.map((t) => [
+      t,
+      m.match_lineups.find((x) => x.team === t)?.formation || presets[m.format][0],
+    ]),
   )
   const skills = await skillsOf(m.group_id)
   const players = confirmed.map((p) => ({
@@ -203,6 +205,18 @@ export async function lineup({ m, confirmed, manager }) {
   // Posti del modulo scelto, sempre completi: quelli vuoti restano disponibili.
   const layout = (t) => slots(t, formations[t], m.format)
   const places = () => ({ A: layout('A'), B: layout('B') })
+  return { formations, players, layout, places }
+}
+// Immagine delle squadre salvate, da condividere fuori dalla scheda Squadre.
+export async function lineupImage(m, confirmed) {
+  const { players, layout } = await prepare(m, confirmed)
+  sides.forEach((t) => snap(players, t, layout(t)))
+  return poster(m, players, compare(players))
+}
+export async function lineup({ m, confirmed, manager }) {
+  const can = manager && m.status === 'scheduled'
+  const list = m.match_lineups
+  const { formations, players, layout, places } = await prepare(m, confirmed)
   const reset = () => sides.forEach((t) => seat(players, layout(t), byRole(players, t, layout(t))))
   if (!players.length || (!can && !list.length)) {
     $('#panel').textContent = 'Squadre ancora da preparare.'
@@ -248,7 +262,7 @@ export async function lineup({ m, confirmed, manager }) {
      : ''
  }`
     $('#manual')?.addEventListener('toggle', (e) => (manual = e.target.open))
-    on('#share', async () => preview(await poster(m, players, compare(players)), toast))
+    on('#share', async () => preview([await poster(m, players, compare(players))], toast))
     if (!can) return
     if (landed) document.querySelector(`[data-player="${landed}"]`)?.classList.add('landed')
     on(

@@ -2,6 +2,10 @@ import { invitation, guestActions, guestButton } from './guests.js'
 import { $, state as s, esc, on, submit, avatar, icon, rpc, toast, arrival } from '../core.js'
 import { controls } from './alerts.js'
 import { open, rsvp, answer } from './matches.js'
+import { lineupImage } from './lineup.js'
+import { roundImage } from './keeper.js'
+import { message, missing as gaps, whatsapp } from '../message.js'
+import { preview } from '../poster.js'
 
 export const money = (n) =>
   Number(n || 0).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' €'
@@ -56,6 +60,30 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
  <div id="nudge-list"><p class="inset muted">Caricamento…</p></div>
  <small class="inset">Arriva solo a chi ha detto «Ci sono», te compreso.${m.nudge_sent_at ? ` Ultimo avviso alle ${new Date(m.nudge_sent_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}.` : ''}</small></details>`
       : ''
+  // Tutto per WhatsApp: immagini per il gruppo e un messaggio già scritto per ogni esterno.
+  const teamsDone = ready(confirmed) && m.match_lineups.length > 0
+  const drawn = teamsDone && m.goalkeeper_turns.length > 0
+  const write = (guest = null) =>
+    whatsapp(
+      message({
+        m,
+        players: confirmed,
+        place: arrival(m),
+        guest,
+        host: s.members.find((x) => x.user_id === guest?.invited_by)?.profiles.nickname,
+      }),
+    )
+  const lacking = gaps(m, confirmed)
+  const outbox =
+    can && m.status === 'scheduled' && n
+      ? `<details class="card block" id="outbox"><summary class="line"><span class="nudge-title">${icon('share', 18)} Manda su WhatsApp</span></summary>
+ ${lacking.length ? `<p class="inset warn-text">Manca ancora: ${lacking.join(', ')}.</p>` : ''}
+ <h3 class="sub-head">Per il gruppo</h3>
+ ${teamsDone ? `<button class="nudge" id="send-images"><span class="grow">${drawn ? 'Immagini di squadre e portieri' : 'Immagine delle squadre'}</span>${icon('share', 18)}</button>` : ''}
+ <a class="nudge" target="_blank" rel="noopener noreferrer" href="${esc(write())}"><span class="grow">Messaggio con tutte le info</span>${icon('send', 18)}</a>
+ ${guests.length ? `<h3 class="sub-head">Per gli esterni</h3>${guests.map((p) => `<a class="nudge" data-guest="${p.guest_id}" target="_blank" rel="noopener noreferrer" href="${esc(write(p))}"><span class="grow">Scrivi a ${esc(person(p))}</span>${icon('send', 18)}</a>`).join('')}` : ''}
+ <small class="inset">Il messaggio è già scritto: in WhatsApp scegli la chat e premi invio.</small></details>`
+      : ''
   const faces = confirmed
     .slice(0, 12)
     .map((p) => avatar(p.profiles, p.guest_id))
@@ -63,7 +91,7 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
   const payLink = m.payment_url?.startsWith('https://')
   const mine = me && ['confirmed', 'needs_reconfirm'].includes(me.status) && cost
   $('#panel').innerHTML =
-    `<div id="changes"></div>${rsvp(m, me, confirmed, waiting)}${today ? onSite : ''}${nudges}
+    `<div id="changes"></div>${rsvp(m, me, confirmed, waiting)}${today ? onSite : ''}${nudges}${outbox}
  <a class="card who" href="#partita/${m.id}/iscritti"><div class="split"><strong>Chi viene · ${n}/${m.capacity}</strong>${icon('next', 18)}</div>
  ${n ? `<div class="faces">${faces}${n > 12 ? `<span class="avatar more">+${n - 12}</span>` : ''}</div>` : '<small>Ancora nessuno: rompi il ghiaccio.</small>'}</a>
  ${
@@ -121,6 +149,12 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
       await s.render()
     },
     'change',
+  )
+  on('#send-images', async () =>
+    preview(
+      [await lineupImage(m, confirmed), ...(drawn ? [await roundImage(m, confirmed)] : [])],
+      toast,
+    ),
   )
   on(
     '#nudges',

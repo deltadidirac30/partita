@@ -1,15 +1,27 @@
 import { state as s, $, esc, submit, on, rpc, toast, icon, segments } from '../core.js'
 import { shuffle } from './lineup.js'
+import { roundOf } from '../message.js'
+import { preview, roundPoster } from '../poster.js'
 
 const sides = ['A', 'B']
 const labels = { A: 'Chiari', B: 'Scuri' }
 const lengths = [3, 4, 5, 6, 10]
 const pad = (n) => String(n).padStart(2, '0')
 let drawn
-// Il sorteggio fissa un giro per squadra: dopo l'ultimo si riparte dal primo.
-function roundOf(turns, team) {
-  const ids = turns.filter((t) => t.team === team).map((t) => t.player_id)
-  return [...new Set(ids)]
+// Immagine del giro, con foto e nomi nell'ordine sorteggiato.
+export function roundImage(m, confirmed) {
+  const person = (id) => {
+    const p = confirmed.find((x) => x.id === id)
+    const url = p?.profiles?.photo_url
+    return {
+      name: p?.profiles?.nickname || 'Ex membro',
+      photo: url?.startsWith('https://') ? url : null,
+    }
+  }
+  return roundPoster(
+    m,
+    Object.fromEntries(sides.map((t) => [t, roundOf(m.goalkeeper_turns, t).map(person)])),
+  )
 }
 // A che punto è il giro: resta su questo telefono, così il timer lo usa chi vuole.
 function memory(m, rounds) {
@@ -54,10 +66,12 @@ export async function keeper({ m, confirmed, manager }) {
    .join(
      '',
    )}</div><small>${sides.every((t) => rounds[t].length === 1) ? 'Portieri fissi.' : 'Finito il giro si riparte dal primo, sempre nello stesso ordine.'}</small></section>
+ <button id="share-round">${icon('share', 18)} Condividi immagine del giro</button>
  ${can ? `<details class="card"><summary>Cambia il sorteggio</summary>${draw}</details>` : ''}`
     : draw +
       `<p class="muted">${can ? (ready ? 'Si sorteggia una volta sola: l’ordine resta lo stesso per tutta la partita.' : '') : 'Giro da sorteggiare: lo prepara chi organizza la partita.'}</p>`
   drawn = null
+  on('#share-round', async () => preview([await roundImage(m, confirmed)], toast))
   submit('#rotation', async ({ fixed }) => {
     if (done && !confirm('Sostituire il giro già sorteggiato e avvisare di nuovo i giocatori?'))
       return

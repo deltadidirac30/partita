@@ -2269,3 +2269,24 @@ dialog.poster[open] {
 [data-style='tabellone'] .rounds li {
   border-radius: 2px;
 }
+
+/* Manda su WhatsApp e anteprima di più immagini */
+a.nudge {
+  color: var(--ink);
+  text-decoration: none;
+}
+.warn-text {
+  color: var(--warn);
+  font-size: 14px;
+  font-weight: 500;
+}
+.posters {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+.posters img {
+  flex: none;
+  scroll-snap-align: center;
+}

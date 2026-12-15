@@ -1,4 +1,4 @@
-// Immagine PNG delle squadre: partita, voti a confronto e campo con foto, nomi e ruoli.
+// Immagini PNG da condividere: squadre (voti e campo) e giro dei portieri.
 // Disegnata direttamente sul canvas, così caratteri e foto escono uguali su iPhone e Android.
 import { arrival, initials, vote } from './core.js'
 import { HEIGHT, WIDTH } from './pitch.js'
@@ -19,18 +19,21 @@ async function picture(url) {
     return null // senza foto restano le iniziali
   }
 }
-export async function poster(m, players, balance) {
-  const list = players.filter((p) => p.team)
+const light = '#f6f6f2',
+  dark = '#161816'
+const load = async (list) => {
   const [faces] = await Promise.all([
     Promise.all(list.map((p) => picture(p.photo))),
     ...['600 12px Geist', '700 12px Geist', '500 12px Geist', '500 12px Mono'].map((f) =>
       document.fonts.load(f).catch(() => {}),
     ),
   ])
+  return faces
+}
+// Foglio con intestazione della partita e strumenti di disegno comuni.
+function sheet(m, total) {
   const css = getComputedStyle(document.documentElement)
   const color = (name) => css.getPropertyValue('--' + name).trim()
-  const top = balance ? 208 : 104
-  const total = top + HEIGHT + 44
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(W * SCALE)
   canvas.height = Math.round(total * SCALE)
@@ -71,8 +74,6 @@ export async function poster(m, players, balance) {
       c.stroke()
     }
   }
-  const light = '#f6f6f2',
-    dark = '#161816'
   c.fillStyle = color('bg')
   c.fillRect(0, 0, W, total)
   const start = new Date(m.starts_at)
@@ -88,6 +89,42 @@ export async function poster(m, players, balance) {
     '500 13.5 Geist',
     color('ink-2'),
   )
+  // Foto tonda di raggio r, oppure false se non c'è.
+  function face(img, x, y, r) {
+    if (!img) return false
+    const side = Math.min(img.naturalWidth, img.naturalHeight)
+    c.save()
+    c.beginPath()
+    c.arc(x, y, r, 0, 7)
+    c.clip()
+    c.drawImage(
+      img,
+      (img.naturalWidth - side) / 2,
+      (img.naturalHeight - side) / 2,
+      side,
+      side,
+      x - r,
+      y - r,
+      r * 2,
+      r * 2,
+    )
+    c.restore()
+    return true
+  }
+  async function file(name) {
+    text('Partita', 200, total - 17, '600 13 Geist', color('ink-2'), 'center')
+    const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
+    if (!blob) throw Error('Immagine non riuscita, riprova')
+    const stamp = new Intl.DateTimeFormat('sv-SE').format(start)
+    return new File([blob], `${name}-${stamp}.png`, { type: 'image/png' })
+  }
+  return { c, color, text, box, disc, face, file }
+}
+export async function poster(m, players, balance) {
+  const list = players.filter((p) => p.team)
+  const faces = await load(list)
+  const top = balance ? 208 : 104
+  const { c, color, text, box, disc, face, file } = sheet(m, top + HEIGHT + 44)
   if (balance) {
     const { a, b, share, verdict, count } = balance
     for (const [t, x, align, value, name] of [
@@ -154,26 +191,7 @@ export async function poster(m, players, balance) {
       ink = pale ? '#141614' : '#fff'
     disc(x, y + 2, 21, 'rgb(0 0 0 / .14)')
     disc(x, y, 20, fill, 'rgb(255 255 255 / .5)', 1.5)
-    if (faces[i]) {
-      const img = faces[i],
-        side = Math.min(img.naturalWidth, img.naturalHeight)
-      c.save()
-      c.beginPath()
-      c.arc(x, y, 17, 0, 7)
-      c.clip()
-      c.drawImage(
-        img,
-        (img.naturalWidth - side) / 2,
-        (img.naturalHeight - side) / 2,
-        side,
-        side,
-        x - 17,
-        y - 17,
-        34,
-        34,
-      )
-      c.restore()
-    } else {
+    if (!face(faces[i], x, y, 17)) {
       if (p.guest_id) {
         c.setLineDash([3, 2])
         disc(x, y, 16.5, null, ink)
@@ -194,26 +212,64 @@ export async function poster(m, players, balance) {
     )
   })
   c.restore()
-  text('Partita', 200, total - 17, '600 13 Geist', color('ink-2'), 'center')
-  const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
-  if (!blob) throw Error('Immagine non riuscita, riprova')
-  const stamp = new Intl.DateTimeFormat('sv-SE').format(start)
-  return new File([blob], `squadre-${stamp}.png`, { type: 'image/png' })
+  return file('squadre')
+}
+// rounds: { A: [{ name, photo, guest }], B: [...] } nell'ordine del giro.
+export async function roundPoster(m, rounds) {
+  const people = [...rounds.A, ...rounds.B]
+  const faces = await load(people)
+  const rows = Math.max(rounds.A.length, rounds.B.length)
+  const { color, text, box, disc, face, file } = sheet(m, 160 + rows * 50 + 92)
+  text('Giro dei portieri', 20, 112, '700 20 Geist', color('ink'))
+  ;[rounds.A, rounds.B].forEach((list, k) => {
+    const left = 20 + k * 185,
+      fill = k ? dark : light,
+      ink = k ? '#fff' : '#141614'
+    box(left, 128, 175, 34, 10, fill, '#8a8d88')
+    text(k ? 'Scuri' : 'Chiari', left + 87.5, 150, '600 15 Geist', ink, 'center')
+    list.forEach((p, i) => {
+      const y = 190 + i * 50
+      text(String(i + 1), left + 11, y + 6, '700 17 Geist', color('ink'), 'center', 20)
+      disc(left + 42, y, 18, fill, '#8a8d88')
+      if (!face(faces[k * rounds.A.length + i], left + 42, y, 16))
+        text(initials(p.name), left + 42, y + 4.5, '600 12.5 Geist', ink, 'center')
+      text(p.name, left + 67, y + 5, '600 15 Geist', color('ink'), 'left', 106)
+    })
+  })
+  const fixed = rounds.A.length === 1 && rounds.B.length === 1
+  text(
+    fixed
+      ? 'Portieri fissi per tutta la partita.'
+      : 'Finito il giro si riparte dal primo, nello stesso ordine.',
+    200,
+    176 + rows * 50 + 18,
+    '500 13 Geist',
+    color('ink-2'),
+    'center',
+  )
+  return file('portieri')
 }
 // Anteprima: il secondo tocco apre subito la condivisione (iPhone la blocca se arriva dopo un'attesa).
-export function preview(file, notify) {
-  const url = URL.createObjectURL(file)
-  const data = { files: [file] }
+export function preview(files, notify) {
+  const urls = files.map((file) => URL.createObjectURL(file))
+  const data = { files }
   const native = !!navigator.canShare?.(data)
   const dialog = document.createElement('dialog')
   dialog.className = 'poster'
-  dialog.innerHTML = `<img src="${url}" alt="Immagine delle squadre">
- <div class="row">${native ? '<button class="primary grow" data-share>Condividi</button>' : ''}<a class="btn grow ${native ? '' : 'primary'}" download="${file.name}" href="${url}">Salva immagine</a></div>
+  const saves = files.map(
+    (file, i) =>
+      `<a class="btn grow ${native ? '' : 'primary'}" download="${file.name}" href="${urls[i]}">Salva ${files.length > 1 ? file.name.split('-')[0] : 'immagine'}</a>`,
+  )
+  const share = native
+    ? `<button class="primary grow" data-share>Condividi${files.length > 1 ? ' tutte' : ''}</button>`
+    : ''
+  dialog.innerHTML = `<div class="posters">${urls.map((url, i) => `<img src="${url}" alt="Immagine: ${files[i].name.split('-')[0]}">`).join('')}</div>
+ ${files.length > 1 ? `${share}<div class="row">${saves.join('')}</div>` : `<div class="row">${share}${saves[0]}</div>`}
  <button data-close>Chiudi</button>`
   document.body.append(dialog)
   dialog.onclose = () => {
     dialog.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 30000)
+    setTimeout(() => urls.forEach((url) => URL.revokeObjectURL(url)), 30000)
   }
   dialog.querySelector('[data-close]').onclick = () => dialog.close()
   const button = dialog.querySelector('[data-share]')
