@@ -51,7 +51,7 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
  <div class="row"><label class="grow">Campo<input name="pitch" maxlength="40" placeholder="Es. 2" value="${esc(m.pitch_label || '')}" autocomplete="off"></label>
  <label class="grow">Spogliatoio<input name="locker" maxlength="40" placeholder="Es. B" value="${esc(m.locker_room || '')}" autocomplete="off"></label></div>
  <button class="primary">${arrival(m) ? 'Aggiorna e avvisa' : 'Salva e avvisa'}</button>
- ${arrival(m) ? `<button type="button" id="resend">${icon('bell', 18)} Invia di nuovo il promemoria</button>${m.arrival_sent_at ? `<small>Ultimo avviso alle ${new Date(m.arrival_sent_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} a tutti gli iscritti, te compreso.</small>` : ''}` : ''}</form>`
+ ${arrival(m) ? `<button type="button" id="resend">${icon('bell', 18)} Notifica campo e spogliatoio</button>${m.arrival_sent_at ? `<small>Ultimo avviso alle ${new Date(m.arrival_sent_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} a tutti gli iscritti, te compreso.</small>` : ''}` : ''}</form>`
       : ''
   // Messaggi pronti da mandare agli iscritti; i testi arrivano dal database quando si apre.
   const nudges =

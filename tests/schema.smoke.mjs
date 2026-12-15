@@ -467,6 +467,14 @@ assert.deepEqual(nudges.map((x) => x.user_id).sort(), [users[p1], users[p2]].sor
 assert.match(nudges.find((x) => x.user_id === users[p1]).b, /acqua e maglia chiara\.$/)
 assert.match(nudges.find((x) => x.user_id === users[p2]).b, /una maglia chiara e una scura\.$/)
 await assert.rejects(as(2, `select send_nudge('${day6}','leave')`), /appena inviato/)
+await assert.rejects(as(2, `select send_nudge('${day6}','place')`), /non valido/)
+await run(
+  `update matches set nudge_sent_at=now()-interval '2 minutes',pitch_label='4',locker_room='13-14' where id='${day6}'`,
+)
+const withPlace = (await as(2, `select nudge_options('${day6}') o`)).o
+assert.equal(withPlace.length, 7)
+assert.match(withPlace[0].body, /^La partita inizia tra 2 ore, alle .* Campo 4, spogliatoio 13-14, Arena\.$/)
+assert.equal((await as(2, `select send_nudge('${day6}','place') n`)).n, 2)
 await run(`update matches set nudge_sent_at=now()-interval '2 minutes' where id='${day6}'`)
 assert.equal((await as(2, `select send_nudge('${day6}','leave') n`)).n, 2)
 // Etichette di campo e spogliatoio
