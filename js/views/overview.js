@@ -90,7 +90,7 @@ export async function overview({ m, confirmed, waiting, manager, me }) {
  <section class="card block"><h2>Stato della partita</h2>
  <label class="split line">Campo prenotato<input id="book" type="checkbox" ${can ? '' : 'disabled'} ${m.field_booked ? 'checked' : ''}></label>
  ${check('squadre', 'Squadre fatte', ready(confirmed))}
- ${check('porta', 'Turni in porta · ' + (m.goalkeeper_turns.length ? 'sorteggiati' : 'da sorteggiare'), m.goalkeeper_turns.length)}
+ ${check('porta', 'Giro dei portieri · ' + (m.goalkeeper_turns.length ? 'sorteggiato' : 'da sorteggiare'), m.goalkeeper_turns.length)}
  ${check('risultato', 'Risultato inserito', m.status === 'played')}</section>
  ${!today && onSite ? `<details class="card" id="arrival-later"><summary class="line">Campo e spogliatoio${arrival(m) ? ' · ' + esc(arrival(m)) : ''}</summary>${onSite.replace('<form class="card" id="arrival"><h2>Al campo</h2>', '<form id="arrival">')}</details>` : ''}
  <div id="controls" class="stack"></div>`

@@ -329,7 +329,7 @@ export async function detail(id, section = 'riepilogo') {
   $('main').className = 'match'
   $('main').innerHTML = `${
     compact
-      ? `<div class="compact row">${back}<span class="grow">${section === 'squadre' ? 'Squadre' : 'Turni in porta'}</span><span id="modules" class="mono muted"></span></div>`
+      ? `<div class="compact row">${back}<span class="grow">${section === 'squadre' ? 'Squadre' : 'Giro dei portieri'}</span><span id="modules" class="mono muted"></span></div>`
       : `<div class="split title-row">${back}${
           manager && open(m)
             ? `<details class="menu"><summary class="btn square" aria-label="Altre azioni">${icon('ellipsis', 18)}</summary>

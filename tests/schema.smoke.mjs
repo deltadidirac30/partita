@@ -227,6 +227,41 @@ assert.equal(
   (await run(`select * from notifications where type='keeper_draw' and match_id='${game}'`)).length,
   8,
 )
+// Il giro si ripete nello stesso ordine, anche se dopo il primo giro arriva un ordine diverso
+const round = async (id, team) =>
+  (
+    await run(
+      `select player_id from goalkeeper_turns where match_id='${id}' and team='${team}' order by turn_index`,
+    )
+  ).map((r) => r.player_id)
+const mixed = Object.fromEntries(
+  Object.entries(order).map(([t, ids]) => [
+    t,
+    [...ids.slice(0, -1), ...ids.slice(0, -1).reverse(), ids[2], ids[0]],
+  ]),
+)
+await as(0, `select generate_goalkeeper_turns('${game}',5,'${JSON.stringify(mixed)}',false)`)
+for (const t of ['A', 'B']) {
+  const turns = await round(game, t),
+    size = order[t].length - 1
+  assert.equal(new Set(turns.slice(0, size)).size, size)
+  turns.forEach((id, i) => assert.equal(id, mixed[t][i % size]))
+}
+assert.ok(
+  (
+    await run(
+      `select payload->>'body' b from notifications where type='keeper_draw' and match_id='${game}'`,
+    )
+  ).some((n) => n.b === 'Giro dei portieri sorteggiato: sei il 2° in porta.'),
+)
+// Sorteggi vecchi, rimescolati a ogni giro: la migration tiene il primo e lo ripete
+const first = (await round(game, 'A')).slice(0, 5)
+await run(
+  `update goalkeeper_turns set player_id='${first[0]}' where match_id='${game}' and team='A' and turn_index in (6,8)`,
+)
+const source = fs.readFileSync(dir + '025_giro_portieri.sql', 'utf8')
+await db.exec(source.slice(source.indexOf('UPDATE goalkeeper_turns k')))
+;(await round(game, 'A')).forEach((id, i) => assert.equal(id, first[i % 5]))
 await run(`update matches set starts_at=now()-interval '2 hours' where id='${game}'`)
 await run(
   `update match_players set status='confirmed' where match_id='${game}' and status='needs_reconfirm'`,

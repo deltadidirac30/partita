@@ -116,7 +116,7 @@ export async function test([owner, friend], finish) {
     await page.waitForTimeout(650)
     await tap('.tabs [href$="/porta"]')
     await tap('#draw')
-    await find('#remaining').waitFor()
+    await find('.rounds').waitFor()
     await shot('porta')
     await tap('[href="#profilo"]')
     await find('#preferences input').first().waitFor()

@@ -109,7 +109,7 @@ const views = [
   ['giocatori', 'partita/m/iscritti', '.external'],
   ['squadre', 'partita/m/squadre', '.pitch'],
   ['porta-prima', 'partita/m/porta', '#draw'],
-  ['porta-dopo', 'partita/m/porta', '#remaining'],
+  ['porta-dopo', 'partita/m/porta', '.rounds'],
   ['risultato', 'partita/m/risultato', '#score'],
   ['statistiche', 'statistiche', '#ranking'],
   ['profilo', 'profilo', '#preferences input'],
