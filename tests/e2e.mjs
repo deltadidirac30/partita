@@ -127,7 +127,7 @@ export async function test([owner, friend], finish) {
     await find('article a').first().waitFor()
     await shot('avvisi')
     if (finish) {
-      const start = await finish(id)
+      await finish(id)
       await page.goto(new URL('#partita/' + id + '/risultato', page.url()).href)
       await find('[name=score_a]').fill('1')
       await tap('#add')
@@ -141,42 +141,11 @@ export async function test([owner, friend], finish) {
       await page.getByText('Risultato salvato', { exact: true }).waitFor()
       await page.waitForTimeout(650)
       await tap('.tabs [href$="/corsa"]')
-      const match = await check(
-        owner.db.from('matches').select('field_lat,field_lng').eq('id', id).single(),
-      )
-      const xml =
-        '<gpx><trk><trkseg>' +
-        [0, 1, 2, 3, 4]
-          .map(
-            (i) =>
-              `<trkpt lat="${match.field_lat + i * 0.000055}" lon="${match.field_lng}"><time>${new Date(Date.parse(start) + 1000 * i).toISOString()}</time></trkpt>`,
-          )
-          .join('') +
-        '</trkseg></trk></gpx>'
-      await find('#file').setInputFiles({
-        name: 'prova.gpx',
-        mimeType: 'application/gpx+xml',
-        buffer: Buffer.from(xml),
-      })
-      await find('#sample').waitFor()
+      await find('[name=km]').fill('5,2')
+      await find('[name=avg]').fill('150')
       await shot('corsa')
-      const [request] = await Promise.all([
-        page.waitForRequest((r) => r.url().endsWith('/rpc/save_activity') && r.method() === 'POST'),
-        tap('#alignment button'),
-      ])
-      const { p_summary } = request.postDataJSON()
-      assert.deepEqual(Object.keys(p_summary).sort(), [
-        'avg_hr',
-        'distance_m',
-        'duration_s',
-        'heat_points',
-        'max_speed_kmh',
-        'source',
-        'sprints',
-      ])
-      assert.ok(
-        p_summary.heat_points.length && p_summary.heat_points.flat().every((v) => v >= 0 && v <= 1),
-      )
+      await tap('#run .primary')
+      await page.getByText('Corsa salvata', { exact: true }).waitFor()
       await find('#delete').waitFor()
       await tap('[href="#statistiche"]')
       await find('#ranking details').first().waitFor()

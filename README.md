@@ -31,7 +31,7 @@ Ogni membro può creare una partita. Solo chi l’ha creata e gli admin del grup
 5. Campo SVG, moduli, bilanciamento, trascinamento e PNG in `js/views/lineup.js`. La RPC `set_lineup` salva insieme le due squadre.
 6. Turni in porta e timer in `js/views/keeper.js`. Lo schermo resta attivo se il dispositivo lo consente.
 7. Risultato e marcatori in `js/views/score.js`. La RPC `statistics` aggrega presenze, esiti, medie, classifiche, serie e premi per stagione.
-8. FIT e GPX letti sul dispositivo da `js/activity.js`. Regola centro, dimensioni e orientamento del campo prima di salvare la corsa. Il gruppo vede il riepilogo, compresa la frequenza cardiaca media se presente, e la mappa di calore. Puoi eliminare la tua attività. Nessun collegamento diretto a Garmin.
+8. Corsa in `js/views/run.js`: ognuno scrive i chilometri e, se vuole, frequenza cardiaca media e massima. La RPC `save_run` controlla i valori.
 9. Interfaccia chiara e scura con Geist e Lucide locali, aree sicure, calendario offline e barra di navigazione fissa. Le [decisioni di prodotto](docs/decisioni.md) spiegano le regole e i limiti.
 
 ## Avvio locale
@@ -76,13 +76,14 @@ Con Node.js recente installa le dipendenze dei test. Lascia attivo il server per
 npm install --no-save @electric-sql/pglite@0.6.3 playwright@1.66.0 @supabase/supabase-js
 npx playwright install chromium webkit
 node tests/schema.smoke.mjs
-node tests/activity.mjs
+node tests/pitch.mjs
+node tests/message.mjs
 node tests/mobile.mjs
 node tests/visual.mjs
 ```
 
-Lo smoke test esegue tutte le migration in memoria saltando soltanto i blocchi riservati all’infrastruttura Supabase. Il test FIT genera una traccia sintetica e controlla ritaglio, scatti e coordinate. Il test mobile usa 375 px in chiaro e scuro e prova anche il ricaricamento senza rete. Il test visivo produce 20 screenshot a 375 × 812 px con densità 2 in `tests/shots/v2/`, con dati sintetici e orario fisso. Confrontali con `docs/design/riferimento.png`.
+Lo smoke test esegue tutte le migration in memoria saltando soltanto i blocchi riservati all’infrastruttura Supabase. I test `pitch` e `message` provano i posti del modulo e il testo per WhatsApp. Il test mobile usa 375 px in chiaro e scuro e prova anche il ricaricamento senza rete. Il test visivo produce 20 screenshot a 375 × 812 px con densità 2 in `tests/shots/v2/`, con dati sintetici e orario fisso. Confrontali con `docs/design/riferimento.png`.
 
-`tests/e2e.mjs` esporta `test([owner, friend], finish)` per prove di integrazione. Richiede due account temporanei confermati senza gruppi, ciascuno con email, password e client Supabase autenticato nella proprietà db. La callback di test `finish(id)` può spostare nel passato la sola partita creata e restituire l’ora iniziale ISO per provare risultato e GPX. Il chiamante gestisce la pulizia delle fixture. Con `WEBKIT=1` usa WebKit. Le tessere della mappa sono simulate per non inviare richieste ai servizi cartografici durante i test.
+`tests/e2e.mjs` esporta `test([owner, friend], finish)` per prove di integrazione. Richiede due account temporanei confermati senza gruppi, ciascuno con email, password e client Supabase autenticato nella proprietà db. La callback di test `finish(id)` può spostare nel passato la sola partita creata e restituire l’ora iniziale ISO per provare risultato e corsa. Il chiamante gestisce la pulizia delle fixture. Con `WEBKIT=1` usa WebKit. Le tessere della mappa sono simulate per non inviare richieste ai servizi cartografici durante i test.
 
 Per ripetere l’intero test sul progetto collegato usa `tests/live.mjs` con `@supabase/supabase-js` installato in Node e la CLI autenticata. Fornisci `PARTITA_TEST_KEY` solo all’ambiente del processo, tramite il gestore dei segreti. Il comando `node tests/live.mjs` crea due utenti temporanei per la prova nel browser. Con `node tests/live.mjs --concorrenza` ne crea undici per la contesa dell’ultimo posto. Con `node tests/live.mjs --tempi` misura in Chromium il tempo fino alla comparsa dei controlli e le richieste al database durante la navigazione. Puoi scegliere il sito con `APP_URL`. Tutte le prove rimuovono gruppi e account temporanei alla fine. Evita di interromperle durante la pulizia.

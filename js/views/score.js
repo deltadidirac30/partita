@@ -16,7 +16,7 @@ export async function score({ m, manager, confirmed }) {
  <label>Marcatore<select name="scorer_id">${options(names, e.scorer_id)}</select></label>
  <label>Tipo<select name="type">${options({ goal: 'Gol', own_goal: 'Autogol' }, e.type)}</select></label>
  <label>Assist<select name="assist_id">${options({ '': 'Nessuno', ...names }, e.assist_id)}</select></label>
- ${field('Minuto', 'minute', 'number', e.minute, `required min="1" max="${m.duration_min}"`)}
+ ${field('Minuto (facoltativo)', 'minute', 'number', e.minute ?? '', `min="1" max="${m.duration_min}" inputmode="numeric"`)}
  <button type="button" class="danger">Rimuovi gol</button></fieldset>`
   }
   const number = (t) =>
@@ -30,13 +30,14 @@ export async function score({ m, manager, confirmed }) {
   $('#panel').innerHTML =
     `<section class="card"><h2><span class="team"><i class="dot A"></i>Chiari · Scuri<i class="dot B"></i></span></h2>
  <strong class="big">${m.score_a ?? '–'} : ${m.score_b ?? '–'}</strong>
- ${events.map((e) => `<p>${e.minute}′ · ${esc(names[e.scorer_id])} ${e.type === 'own_goal' ? '(autogol)' : ''} ${e.assist_id ? ' · Assist ' + esc(names[e.assist_id]) : ''}</p>`).join('')}</section>
+ ${events.map((e) => `<p>${e.minute ? e.minute + '′ · ' : ''}${esc(names[e.scorer_id])} ${e.type === 'own_goal' ? '(autogol)' : ''} ${e.assist_id ? ' · Assist ' + esc(names[e.assist_id]) : ''}</p>`).join('')}</section>
  ${
    can
      ? `<form id="score"><div class="row">${number('A')}${number('B')}</div>
  <div id="events" class="stack">${events.map(goal).join('')}</div>
  ${Object.keys(names).length ? `<button type="button" id="add">${icon('plus', 18)} Aggiungi gol</button>` : '<small>Per indicare i marcatori servono le squadre.</small>'}
- <button class="primary">Salva risultato</button></form>`
+ <button class="primary">Salva risultato</button></form>
+ <a class="btn" href="#partita/${m.id}/squadre">Un giocatore ha cambiato squadra? Correggi</a>`
      : '<small>Gli organizzatori e gli admin possono inserire il risultato dopo la fine della partita.</small>'
  }`
   on('#add', () => $('#events').insertAdjacentHTML('beforeend', goal()))

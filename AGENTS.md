@@ -12,7 +12,7 @@ Modello di riferimento: il repo `deltadidirac30/traccia-libri-sito` (stessa auth
 - **Frontend**: HTML, CSS e JavaScript vanilla, moduli ES (`<script type="module">`), **nessun framework e nessuna build**.
   Ogni schermata è una pagina `.html` o una vista in `js/views/` (come `turno`). Percorsi sempre relativi:
   il sito gira sotto `/partita/` su GitHub Pages.
-- **Librerie**: copiate in `vendor/` (supabase-js UMD, Leaflet per la mappa, eventuale parser FIT), con
+- **Librerie**: copiate in `vendor/` (supabase-js UMD, Leaflet per la mappa), con
   `vendor/README.md` che indica pacchetto, versione e licenza. Niente script da CDN: la
   Content-Security-Policy delle pagine permette solo `'self'` + il dominio Supabase (+ i tile della mappa).
 - **Backend**: Supabase (Postgres + RLS + Auth email/password + Edge Functions in Deno + pg_cron).

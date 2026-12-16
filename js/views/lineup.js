@@ -1,4 +1,4 @@
-import { cached, state as s, $, esc, options, on, rpc, toast, vote, skillsOf } from '../core.js'
+import { go, cached, state as s, $, esc, options, on, rpc, toast, vote, skillsOf } from '../core.js'
 import { HEIGHT, WIDTH, move, seat, slots, snap, target } from '../pitch.js'
 import { poster, preview } from '../poster.js'
 import { teams, initials, segments, icon } from '../core.js'
@@ -214,7 +214,9 @@ export async function lineupImage(m, confirmed) {
   return poster(m, players, compare(players))
 }
 export async function lineup({ m, confirmed, manager }) {
-  const can = manager && m.status === 'scheduled'
+  // Anche a partita finita: al campo può capitare di scambiare qualcuno.
+  const played = m.status === 'played'
+  const can = manager && (m.status === 'scheduled' || played)
   const list = m.match_lineups
   const { formations, players, layout, places } = await prepare(m, confirmed)
   const reset = () => sides.forEach((t) => seat(players, layout(t), byRole(players, t, layout(t))))
@@ -224,6 +226,12 @@ export async function lineup({ m, confirmed, manager }) {
   }
   const ratings = () =>
     cached('game:ratings:' + m.group_id, () => rpc('ratings', { p_group: m.group_id }))
+  if (played)
+    for (const p of players.filter((p) => !p.team)) {
+      const count = (t) => players.filter((q) => q.team === t).length
+      p.team = count('A') <= count('B') ? 'A' : 'B'
+      Object.assign(p, { x: 0.5, y: p.team === 'A' ? 0.7 : 0.3 })
+    }
   if (can && players.some((p) => !p.team)) {
     balance(players, await ratings())
     reset()
@@ -245,7 +253,7 @@ export async function lineup({ m, confirmed, manager }) {
  ${equilibrium(players) || `<div class="legend split">${sides.map((t) => `<span class="team"><i class="dot ${t}"></i>${teams[t]}</span>`).join('')}</div>`}
  ${can && over() ? `<small class="limit">Per salvare servono al massimo ${m.format} giocatori per squadra: spostane uno dai ${teams[over()]}.</small>` : ''}
  <div class="pitch ${can ? 'editable' : ''}">${art(players, can ? vacant() : [])}</div>
- ${can ? '<small class="hint">Trascina un giocatore su un compagno per invertirli, ruolo compreso, o oltre metà campo per cambiargli squadra. Il salvataggio azzera i turni in porta.</small>' : ''}
+ ${can ? `<small class="hint">Trascina un giocatore su un compagno per invertirli, ruolo compreso, o oltre metà campo per cambiargli squadra. ${played ? 'Risultato e gol restano salvati, e nessuno riceve notifiche.' : 'Se le squadre cambiano numero di giocatori, il giro dei portieri va sorteggiato di nuovo.'}</small>` : ''}
  <button id="share">${icon('share', 18)} Condividi immagine delle squadre</button>
  ${
    can
@@ -258,7 +266,7 @@ export async function lineup({ m, confirmed, manager }) {
  ${segments('role-' + p.id, [...new Set(layout(p.team).map((q) => q.role))], p.role, 'Ruolo di ' + p.name)}</div></details>`,
          )
          .join('')}</details>
- <div class="action-bar"><button id="auto" class="grow">Bilancia</button><button id="lineup" class="primary grow">Salva e avvisa</button></div>`
+ <div class="action-bar">${played ? '' : '<button id="auto" class="grow">Bilancia</button>'}<button id="lineup" class="primary grow">${played ? 'Salva le squadre' : 'Salva e avvisa'}</button></div>`
      : ''
  }`
     $('#manual')?.addEventListener('toggle', (e) => (manual = e.target.open))
@@ -316,6 +324,8 @@ export async function lineup({ m, confirmed, manager }) {
         })),
       })
       toast('Squadre salvate')
+      // Dopo la partita il passo seguente è segnare i gol.
+      if (played) return go('partita/' + m.id + '/risultato')
       await s.render()
     })
     const svg = $('.pitch svg')

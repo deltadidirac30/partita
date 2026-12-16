@@ -161,16 +161,18 @@ assert.equal(ranking.streaks.A, 1)
 assert.ok(ranking.badges.some((x) => x.label === 'Coppia d’oro'))
 console.log('Punteggio, assist, autogol e classifiche verificati')
 if (files.length < 9) process.exit()
-const saveRun = (i, heat_points) =>
-  as(
-    i,
-    `select save_activity('${m}','${JSON.stringify({ source: 'gpx', distance_m: 4250, duration_s: 3200, heat_points })}')`,
-  )
-await assert.rejects(saveRun(13, []))
-await assert.rejects(saveRun(0, [[41.9, 12.5]]))
-await saveRun(0, [[0.3, 0.2]])
+const saveRun = (i, km, avg = null, max = null) =>
+  as(i, `select save_run('${m}',${km},${avg},${max})`)
+await assert.rejects(saveRun(13, 4))
+for (const wrong of [[0], [31], [5, 20], [5, 150, 140], [5, null, 300]])
+  await assert.rejects(saveRun(0, ...wrong))
+await saveRun(0, 5, 150, 182)
+await saveRun(0, null)
+assert.equal((await run('select * from match_activities')).length, 0)
+await saveRun(0, 3.9)
+await saveRun(0, 4.25, 148)
 assert.equal((await stats(0)).players[0].km, 4.25)
-console.log('Attività e punti normalizzati verificati')
+console.log('Corsa verificata')
 if (files.length >= 10) {
   assert.equal((await as(0, 'select reserve_search() ok')).ok, true)
   assert.equal((await as(1, 'select reserve_search() ok')).ok, false)
@@ -473,7 +475,10 @@ await run(
 )
 const withPlace = (await as(2, `select nudge_options('${day6}') o`)).o
 assert.equal(withPlace.length, 7)
-assert.match(withPlace[0].body, /^La partita inizia tra 2 ore, alle .* Campo 4, spogliatoio 13-14, Arena\.$/)
+assert.match(
+  withPlace[0].body,
+  /^La partita inizia tra 2 ore, alle .* Campo 4, spogliatoio 13-14, Arena\.$/,
+)
 assert.equal((await as(2, `select send_nudge('${day6}','place') n`)).n, 2)
 await run(`update matches set nudge_sent_at=now()-interval '2 minutes' where id='${day6}'`)
 assert.equal((await as(2, `select send_nudge('${day6}','leave') n`)).n, 2)
@@ -492,4 +497,89 @@ for (const [pitch, locker, text] of [
     text,
   )
 console.log('Avvisi pronti verificati')
+// Partita finita: due giocatori invertiti, gol conservati, turni scambiati, nessuna notifica
+const over = (
+  await as(
+    2,
+    `select create_match('${g}','${f}',now()+interval '1 day','{"format":5,"duration":60}') id`,
+  )
+).id
+for (const i of [p1, p2, p3]) await as(i, `select join_match('${over}')`)
+await as(2, `select add_guest_to_match('${over}',null,'Esterno Cambio','')`)
+const squad = (await run(`select id from match_players where match_id='${over}' order by id`)).map(
+  (r) => r.id,
+)
+const teamsOf = (list) =>
+  JSON.stringify(
+    squad.map((id) => ({ id, team: list.includes(id) ? 'A' : 'B', role: 'DIF', x: 0.5, y: 0.5 })),
+  )
+const line = (i, list) =>
+  as(i, `select set_lineup('${over}','{"A":"2-2","B":"2-2"}','${teamsOf(list)}')`)
+await line(2, squad.slice(0, 2))
+const turnsOver = {
+  A: Array(12)
+    .fill(0)
+    .map((_, i) => squad[i % 2]),
+  B: Array(12)
+    .fill(0)
+    .map((_, i) => squad[2 + (i % 2)]),
+}
+await as(2, `select generate_goalkeeper_turns('${over}',5,'${JSON.stringify(turnsOver)}',false)`)
+await line(2, squad.slice(0, 2))
+assert.deepEqual((await round(over, 'A')).slice(0, 2), squad.slice(0, 2))
+await run(`update matches set starts_at=now()-interval '3 hours' where id='${over}'`)
+await run(`update match_players set status='confirmed' where match_id='${over}'`)
+const version = async () =>
+  (await run(`select result_version v from matches where id='${over}'`))[0].v
+const score = async (events, a = 3, b = 2) =>
+  as(2, `select record_result('${over}',${a},${b},'${JSON.stringify(events)}',${await version()})`)
+const told = async () => (await run(`select * from notifications where match_id='${over}'`)).length
+await score([])
+const heard = await told()
+await assert.rejects(line(p1, squad.slice(0, 2)))
+// Il primo dei Chiari e il primo degli Scuri si erano scambiati al campo
+await line(2, [squad[2], squad[1]])
+assert.equal(await told(), heard)
+assert.deepEqual((await round(over, 'A')).slice(0, 2), [squad[2], squad[1]])
+assert.deepEqual((await round(over, 'B')).slice(0, 2), [squad[0], squad[3]])
+const kept = (await run(`select status,score_a,score_b from matches where id='${over}'`))[0]
+assert.deepEqual(kept, { status: 'played', score_a: 3, score_b: 2 })
+// Gol senza minuto per chi ha cambiato squadra; a parità di punteggio non si avvisa di nuovo
+await score([
+  { scorer_id: squad[2], assist_id: squad[1], type: 'goal' },
+  { scorer_id: squad[0], type: 'goal', minute: 9 },
+])
+assert.equal(await told(), heard)
+const ev = () =>
+  run(
+    `select team,scorer_id,assist_id,minute from match_events where match_id='${over}' order by team`,
+  )
+assert.deepEqual(
+  (await ev()).map((x) => [x.team, x.minute]),
+  [
+    ['A', null],
+    ['B', 9],
+  ],
+)
+await line(2, squad.slice(0, 2))
+assert.deepEqual(
+  (await ev()).map((x) => [x.team, x.scorer_id, x.assist_id]),
+  [
+    ['A', squad[0], null],
+    ['B', squad[2], null],
+  ],
+)
+await score(
+  [
+    { scorer_id: squad[0], type: 'goal' },
+    { scorer_id: squad[0], type: 'goal' },
+    { scorer_id: squad[1], type: 'goal' },
+  ],
+  3,
+  2,
+)
+await assert.rejects(line(2, squad.slice(2)), /superano il punteggio/)
+await score([], 4, 2)
+assert.ok((await told()) > heard)
+console.log('Squadre a partita finita verificate')
 await db.close()

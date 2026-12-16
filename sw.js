@@ -1,4 +1,4 @@
-const VERSION = 'partita-v2.13.2'
+const VERSION = 'partita-v2.14.0'
 const shell = [
   'js/views/guests.js',
   'js/views/overview.js',
@@ -8,17 +8,6 @@ const shell = [
   'vendor/leaflet/images/marker-icon.png',
   'vendor/leaflet/images/marker-shadow.png',
   'vendor/leaflet/images/marker-icon-2x.png',
-  'js/activity.js',
-  'vendor/fit/fit-parser.js',
-  'vendor/fit/profile.js',
-  'vendor/fit/binary.js',
-  'vendor/fit/fit.js',
-  'vendor/fit/fit-encoder.js',
-  'vendor/fit/profile-lookup-data.js',
-  'vendor/fit/raw-message-reader.js',
-  'vendor/fit/profile-lookup.js',
-  'vendor/fit/messages.js',
-  'vendor/fit/helper.js',
   'js/views/run.js',
   'js/views/score.js',
   'js/views/keeper.js',
