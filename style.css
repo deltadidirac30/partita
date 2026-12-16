@@ -2290,3 +2290,11 @@ a.nudge {
   flex: none;
   scroll-snap-align: center;
 }
+
+/* Media a destra nella classifica dei chilometri */
+#ranking .average {
+  margin-left: auto;
+  padding-inline: 10px;
+  font-size: 14px;
+  white-space: nowrap;
+}
